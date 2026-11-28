@@ -22,7 +22,11 @@ export default async function AdminDashboardPage() {
     session?.user?.id ? prisma.user.findUnique({ where: { id: session.user.id } }) : null,
   ])
 
-  const usingDefaultPassword = user ? await bcrypt.compare('Tadka96Admin!', user.password) : false
+  // Passwords that older versions of the seed script created by default.
+  const LEGACY_DEFAULTS = ['Tadka96Admin!', 'changeme']
+  const usingDefaultPassword = user
+    ? (await Promise.all(LEGACY_DEFAULTS.map((p) => bcrypt.compare(p, user.password)))).some(Boolean)
+    : false
   const alerts: { tone: 'red' | 'amber' | 'blue'; text: string; href: string; cta: string }[] = []
   if (usingDefaultPassword)
     alerts.push({ tone: 'red', text: 'You are still using the default password. Anyone who has read the setup guide could sign in.', href: '/admin/account', cta: 'Change password' })

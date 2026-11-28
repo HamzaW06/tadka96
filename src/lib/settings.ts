@@ -49,7 +49,8 @@ function resolveSiteUrl(): string {
   return 'http://localhost:3000'
 }
 
-export const SITE_URL = resolveSiteUrl().replace(/\/$/, '')
+// trim(): values pasted into hosting dashboards often carry a trailing newline
+export const SITE_URL = resolveSiteUrl().trim().replace(/\/$/, '')
 
 const loadRawSettings = unstable_cache(
   async () => {

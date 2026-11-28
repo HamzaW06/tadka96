@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { randomBytes } from 'crypto'
 import { DEFAULT_SETTINGS, LEGACY_PLACEHOLDER_URLS } from '../src/lib/settings-defaults'
 import { imageMap, vegetarianItems } from './menu-extras'
 
@@ -39,14 +40,17 @@ async function ensureAdmin() {
     return
   }
   if ((await prisma.user.count()) > 0) return
+  // No password is ever hard-coded: use ADMIN_PASSWORD, or generate one.
   const email = (process.env.ADMIN_EMAIL || 'admin@tadka96.com').toLowerCase().trim()
-  const password = process.env.ADMIN_PASSWORD || 'Tadka96Admin!'
+  const generated = !process.env.ADMIN_PASSWORD
+  const password = process.env.ADMIN_PASSWORD || randomBytes(12).toString('base64url')
   await prisma.user.create({
     data: { email, password: await bcrypt.hash(password, 12), name: 'Tadka 96 Admin' },
   })
   console.log(`✅ Admin account created: ${email}`)
-  if (!process.env.ADMIN_PASSWORD) {
-    console.log('⚠️  Using the default password "Tadka96Admin!" — sign in and change it under Admin → Account.')
+  if (generated) {
+    console.log(`🔑 Generated password (shown once): ${password}`)
+    console.log('   Sign in and change it under Admin → Account & Staff.')
   }
 }
 

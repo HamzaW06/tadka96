@@ -23,7 +23,7 @@ npm run db:seed           # admin account, settings and the full menu
 npm run dev               # http://localhost:3000  (dashboard at /admin)
 ```
 
-Default admin login (unless you set `ADMIN_EMAIL` / `ADMIN_PASSWORD`): `admin@tadka96.com` / `Tadka96Admin!` — the dashboard warns until it's changed.
+The first admin account uses `ADMIN_EMAIL` / `ADMIN_PASSWORD`. If no password is set, a random one is generated and printed once in the seed/build output — sign in and change it under **Account & Staff**.
 
 ## Deploying
 

@@ -146,7 +146,7 @@ export default function MenuPageClient({ categories }: { categories: Category[] 
                 setQuery('')
                 setFilters(new Set())
               }}
-              className="text-accent hover:underline"
+              className="text-accent underline underline-offset-2 hover:text-secondary"
             >
               Clear filters
             </button>

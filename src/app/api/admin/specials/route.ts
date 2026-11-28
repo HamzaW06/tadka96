@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite } from '@/lib/admin'
+import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite, adminError } from '@/lib/admin'
 import { specialSchema } from '@/lib/validations'
 
 export async function GET() {
@@ -18,7 +18,6 @@ export async function POST(request: NextRequest) {
     revalidateSite('specials')
     return NextResponse.json(special, { status: 201 })
   } catch (error) {
-    console.error('POST /api/admin/specials error:', error)
-    return NextResponse.json({ error: 'Failed to create special' }, { status: 500 })
+    return adminError('POST /api/admin/specials', error, 'Failed to create special')
   }
 }

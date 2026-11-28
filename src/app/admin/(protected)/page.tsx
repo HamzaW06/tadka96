@@ -8,6 +8,20 @@ import { groupWeekHours } from '@/lib/hours'
 
 export const dynamic = 'force-dynamic'
 
+// Passwords that older versions of the seed script created by default.
+const LEGACY_DEFAULTS = ['Tadka96Admin!', 'changeme']
+// Each check costs ~0.3 s of CPU, so remember the answer per password hash. Changing the
+// password changes the hash, which is then checked again.
+const defaultPasswordChecks = new Map<string, boolean>()
+async function usesDefaultPassword(hash: string) {
+  let result = defaultPasswordChecks.get(hash)
+  if (result === undefined) {
+    result = (await Promise.all(LEGACY_DEFAULTS.map((p) => bcrypt.compare(p, hash)))).some(Boolean)
+    defaultPasswordChecks.set(hash, result)
+  }
+  return result
+}
+
 export default async function AdminDashboardPage() {
   const session = await auth()
   const [settings, unread, newCatering, soldOut, totalItems, activeSpecials, subscribers, recent, user] = await Promise.all([
@@ -22,11 +36,7 @@ export default async function AdminDashboardPage() {
     session?.user?.id ? prisma.user.findUnique({ where: { id: session.user.id } }) : null,
   ])
 
-  // Passwords that older versions of the seed script created by default.
-  const LEGACY_DEFAULTS = ['Tadka96Admin!', 'changeme']
-  const usingDefaultPassword = user
-    ? (await Promise.all(LEGACY_DEFAULTS.map((p) => bcrypt.compare(p, user.password)))).some(Boolean)
-    : false
+  const usingDefaultPassword = user ? await usesDefaultPassword(user.password) : false
   const alerts: { tone: 'red' | 'amber' | 'blue'; text: string; href: string; cta: string }[] = []
   if (usingDefaultPassword)
     alerts.push({ tone: 'red', text: 'You are still using the default password. Anyone who has read the setup guide could sign in.', href: '/admin/account', cta: 'Change password' })
@@ -146,7 +156,7 @@ export default async function AdminDashboardPage() {
                     <span className="min-w-0 flex-1">
                       <span className="flex justify-between gap-2">
                         <span className="text-text-primary text-sm font-medium truncate">{c.name}</span>
-                        <span className="text-text-secondary/60 text-xs shrink-0">
+                        <span className="text-text-secondary/75 text-xs shrink-0">
                           {c.createdAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: settings.hoursConfig.timezone })}
                         </span>
                       </span>

@@ -43,7 +43,7 @@ export default async function MenuPage() {
           {s.gratuityNote && <p>{s.gratuityNote}</p>}
           <p>
             Ready to eat?{' '}
-            <Link href="/order" className="text-accent hover:underline font-medium">Order pickup or delivery →</Link>
+            <Link href="/order" className="text-accent underline underline-offset-2 hover:text-secondary font-medium">Order pickup or delivery →</Link>
           </p>
         </div>
       </div>

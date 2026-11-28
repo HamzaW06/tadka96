@@ -41,7 +41,7 @@ export default function MenuItemPlaceholder({ name, categorySlug = '', className
       className={`w-full h-full bg-gradient-to-br ${gradient} flex flex-col items-center justify-center gap-1 ${className}`}
     >
       <span className="text-3xl" role="img" aria-hidden="true">{icon}</span>
-      <span className="text-text-secondary/50 text-xs font-medium">{initials}</span>
+      <span className="text-text-secondary/75 text-xs font-medium">{initials}</span>
     </div>
   )
 }

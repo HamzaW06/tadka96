@@ -24,7 +24,7 @@ interface Message {
 type Filter = 'all' | 'unread' | 'catering' | 'general'
 
 const STATUSES = [
-  { id: 'new', label: 'New', cls: 'bg-accent/20 text-accent border-accent/40' },
+  { id: 'new', label: 'New', cls: 'bg-accent/20 text-orange-200 border-accent/40' },
   { id: 'contacted', label: 'Contacted', cls: 'bg-blue-900/30 text-blue-300 border-blue-700/40' },
   { id: 'booked', label: 'Booked', cls: 'bg-green-900/30 text-green-300 border-green-700/40' },
   { id: 'closed', label: 'Closed', cls: 'bg-white/5 text-text-secondary border-white/10' },
@@ -133,7 +133,7 @@ export default function AdminInboxClient({ initial, initialFilter, initialId }: 
                     <div className="min-w-0 flex-1">
                       <div className="flex justify-between items-start gap-2">
                         <p className={`text-sm truncate ${m.isRead ? 'text-text-secondary' : 'text-text-primary font-semibold'}`}>{m.name}</p>
-                        <span className="text-text-secondary/60 text-xs shrink-0">{fmtDate(m.createdAt)}</span>
+                        <span className="text-text-secondary/75 text-xs shrink-0">{fmtDate(m.createdAt)}</span>
                       </div>
                       <p className="text-text-secondary text-xs truncate">{m.subject}</p>
                       {m.type === 'catering' && (
@@ -160,14 +160,14 @@ export default function AdminInboxClient({ initial, initialFilter, initialId }: 
               <button onClick={() => setSelectedId(null)} className="md:hidden text-accent text-sm mb-3">← Back to inbox</button>
               <h2 className="text-text-primary font-semibold text-lg">{selected.subject}</h2>
               <p className="text-text-secondary text-sm">
-                {selected.name} · <a className="text-accent hover:underline break-all" href={`mailto:${selected.email}`}>{selected.email}</a>
+                {selected.name} · <a className="text-accent underline underline-offset-2 break-all" href={`mailto:${selected.email}`}>{selected.email}</a>
                 {selected.phone && (
                   <>
-                    {' '}· <a className="text-accent hover:underline" href={`tel:${selected.phone}`}>{selected.phone}</a>
+                    {' '}· <a className="text-accent underline underline-offset-2" href={`tel:${selected.phone}`}>{selected.phone}</a>
                   </>
                 )}
               </p>
-              <p className="text-text-secondary/60 text-xs mt-0.5">Received {fmtDate(selected.createdAt, true)}</p>
+              <p className="text-text-secondary/75 text-xs mt-0.5">Received {fmtDate(selected.createdAt, true)}</p>
 
               <div className="flex flex-wrap gap-2 mt-4">
                 <a

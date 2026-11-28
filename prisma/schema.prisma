@@ -103,6 +103,15 @@ model Special {
 // Uploaded photos are stored in the database so uploads work on any host
 // (Vercel's filesystem is read-only, and files added to /public after a
 // build are never served). Served at /media/<id>.
+/// Shared rate-limit counters (keys are hashed; windows expire on their own).
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
+
 model Image {
   id          String   @id @default(cuid())
   data        Bytes

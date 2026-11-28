@@ -10,14 +10,17 @@ interface Subscriber {
   createdAt: string
 }
 
-export default function AdminSubscribersClient({ initial }: { initial: Subscriber[] }) {
+export default function AdminSubscribersClient({ initial, total: initialTotal }: { initial: Subscriber[]; total: number }) {
   const toast = useToast()
   const [subs, setSubs] = useState(initial)
+  const [total, setTotal] = useState(initialTotal)
 
   const copyAll = async () => {
     try {
-      await navigator.clipboard.writeText(subs.map((s) => s.email).join(', '))
-      toast(`Copied ${subs.length} email addresses`)
+      // Only the newest are listed on screen; fetch the full list when there are more.
+      const all = total > subs.length ? await api<Subscriber[]>('/api/admin/subscribers') : subs
+      await navigator.clipboard.writeText(all.map((s) => s.email).join(', '))
+      toast(`Copied ${all.length} email addresses`)
     } catch {
       toast('Could not copy — use Download CSV instead', 'error')
     }
@@ -28,13 +31,14 @@ export default function AdminSubscribersClient({ initial }: { initial: Subscribe
     try {
       await api(`/api/admin/subscribers/${s.id}`, { method: 'DELETE' })
       setSubs((prev) => prev.filter((x) => x.id !== s.id))
+      setTotal((t) => t - 1)
       toast('Subscriber removed')
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Failed to remove', 'error')
     }
   }
 
-  if (subs.length === 0) {
+  if (total === 0) {
     return (
       <div className={`${cardClass} p-10 text-center text-text-secondary text-sm`}>
         No subscribers yet. Sign-ups from the website footer will appear here.
@@ -45,7 +49,10 @@ export default function AdminSubscribersClient({ initial }: { initial: Subscribe
   return (
     <div className={cardClass}>
       <div className="flex items-center justify-between p-4 border-b border-white/10">
-        <p className="text-text-primary font-semibold">{subs.length} subscriber{subs.length === 1 ? '' : 's'}</p>
+        <div>
+          <p className="text-text-primary font-semibold">{total} subscriber{total === 1 ? '' : 's'}</p>
+          {total > subs.length && <p className="text-text-secondary text-xs">Showing the newest {subs.length}. Download CSV for everyone.</p>}
+        </div>
         <button onClick={copyAll} className={btnSecondary}>Copy all emails</button>
       </div>
       <ul className="divide-y divide-white/5">

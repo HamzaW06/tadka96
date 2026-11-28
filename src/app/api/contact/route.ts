@@ -7,7 +7,7 @@ import { getSettings } from '@/lib/settings'
 
 export async function POST(request: NextRequest) {
   // 5 submissions per hour per IP
-  if (!rateLimit(`contact:${getClientIp(request)}`, 5, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`contact:${getClientIp(request)}`, 5, 60 * 60 * 1000))) {
     return NextResponse.json({ error: 'Too many submissions. Please try again later or give us a call.' }, { status: 429 })
   }
 

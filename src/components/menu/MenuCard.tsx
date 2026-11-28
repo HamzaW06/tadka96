@@ -52,11 +52,11 @@ export default function MenuCard({ item, priority = false }: { item: MenuCardIte
             {hasSizes ? (
               <div className="text-xs text-text-secondary leading-tight">
                 <span className="block">
-                  <span className="text-text-secondary/60">Sm </span>
+                  <span className="text-text-secondary/75">Sm </span>
                   <span className="text-secondary font-semibold">{formatPrice(item.priceSmall!)}</span>
                 </span>
                 <span className="block">
-                  <span className="text-text-secondary/60">Lg </span>
+                  <span className="text-text-secondary/75">Lg </span>
                   <span className="text-accent font-semibold">{formatPrice(item.priceLarge!)}</span>
                 </span>
               </div>

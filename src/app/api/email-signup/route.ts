@@ -10,7 +10,7 @@ const schema = z.object({
 })
 
 export async function POST(req: NextRequest) {
-  if (!rateLimit(`signup:${getClientIp(req)}`, 5, 60 * 60 * 1000)) {
+  if (!(await rateLimit(`signup:${getClientIp(req)}`, 5, 60 * 60 * 1000))) {
     return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 })
   }
   try {
@@ -26,6 +26,9 @@ export async function POST(req: NextRequest) {
     })
     return NextResponse.json({ success: true })
   } catch (err) {
+    if (err instanceof SyntaxError) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
+    // The same address signing up twice at the same moment: they're subscribed either way.
+    if ((err as { code?: string }).code === 'P2002') return NextResponse.json({ success: true })
     console.error('POST /api/email-signup error:', err)
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
   }

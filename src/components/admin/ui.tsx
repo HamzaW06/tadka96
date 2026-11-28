@@ -117,7 +117,7 @@ export function Field({ label, hint, children, className = '' }: { label: string
         <span className={labelClass}>{label}</span>
         {children}
       </label>
-      {hint && <p className="text-text-secondary/60 text-xs mt-1">{hint}</p>}
+      {hint && <p className="text-text-secondary/75 text-xs mt-1">{hint}</p>}
     </div>
   )
 }
@@ -224,7 +224,7 @@ export function ImageUploader({ value, onChange }: { value: string; onChange: (u
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="w-full h-full object-cover" />
           ) : (
-            <span className="text-text-secondary/40 text-xs">No photo</span>
+            <span className="text-text-secondary/75 text-xs">No photo</span>
           )}
         </div>
         <div className="flex flex-wrap gap-2">

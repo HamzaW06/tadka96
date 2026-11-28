@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite } from '@/lib/admin'
+import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite, adminError } from '@/lib/admin'
 import { categorySchema } from '@/lib/validations'
 import { slugify } from '@/lib/utils'
 
@@ -31,7 +31,6 @@ export async function POST(request: NextRequest) {
     revalidateSite('menu')
     return NextResponse.json(category, { status: 201 })
   } catch (error) {
-    console.error('POST /api/admin/categories error:', error)
-    return NextResponse.json({ error: 'Failed to create category' }, { status: 500 })
+    return adminError('POST /api/admin/categories', error, 'Failed to create category')
   }
 }

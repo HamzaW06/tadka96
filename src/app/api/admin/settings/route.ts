@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin, unauthorized, badRequest, revalidateSite } from '@/lib/admin'
+import { requireAdmin, unauthorized, badRequest, revalidateSite, adminError } from '@/lib/admin'
 import { getRawSettingsForAdmin } from '@/lib/settings'
 import { validateSettings } from '@/lib/validations'
 
@@ -23,7 +23,6 @@ export async function PUT(request: NextRequest) {
     revalidateSite('settings')
     return NextResponse.json({ success: true, saved: Object.keys(result.data).length })
   } catch (error) {
-    console.error('PUT /api/admin/settings error:', error)
-    return NextResponse.json({ error: 'Failed to save settings' }, { status: 500 })
+    return adminError('PUT /api/admin/settings', error, 'Failed to save settings')
   }
 }

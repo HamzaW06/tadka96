@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SETTING_KEYS } from '@/lib/settings-defaults'
+import { isSafeLink } from '@/lib/utils'
 
 const trimmed = (max: number) => z.string().trim().max(max)
 const optionalText = (max: number) =>
@@ -139,6 +140,8 @@ const URL_KEYS = new Set([
   'google_review_url',
 ])
 const EMAIL_KEYS = new Set(['email', 'notification_email'])
+/** Links that may point to a page on this site (/menu) or another website (https://…). */
+const LINK_KEYS = new Set(['announcement_link'])
 const LONG_KEYS = new Set(['hours', 'special_hours', 'reviews', 'about_text'])
 
 /**
@@ -157,6 +160,9 @@ export function validateSettings(input: unknown): { data: Record<string, string>
     if (value.length > max) return { error: `${key.replace(/_/g, ' ')} is too long` }
     if (value && URL_KEYS.has(key) && !/^https?:\/\/\S+$/i.test(value)) {
       return { error: `${key.replace(/_/g, ' ')} must be a full link starting with https://` }
+    }
+    if (value && LINK_KEYS.has(key) && !isSafeLink(value)) {
+      return { error: `${key.replace(/_/g, ' ')} must be a page like /menu or a full link starting with https://` }
     }
     if (value && EMAIL_KEYS.has(key) && !z.string().email().safeParse(value).success) {
       return { error: `${key.replace(/_/g, ' ')} is not a valid email address` }

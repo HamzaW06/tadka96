@@ -92,7 +92,7 @@ export default function ContactForm() {
 
       <div>
         <label htmlFor="phone" className="block text-text-secondary text-sm mb-1.5 font-medium">
-          Phone <span className="text-text-secondary/50">(optional)</span>
+          Phone <span className="text-text-secondary/75">(optional)</span>
         </label>
         <input
           id="phone"
@@ -137,7 +137,7 @@ export default function ContactForm() {
           className="w-full bg-dark-bg border border-white/10 focus:border-accent rounded-xl px-4 py-3 text-text-primary text-sm placeholder:text-text-secondary/40 outline-none transition-colors resize-none input-focus"
           placeholder="Tell us more..."
         />
-        <p className="text-text-secondary/40 text-xs mt-1 text-right">{form.message.length}/3000</p>
+        <p className="text-text-secondary/75 text-xs mt-1 text-right">{form.message.length}/3000</p>
       </div>
 
       <input

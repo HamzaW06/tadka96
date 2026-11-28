@@ -73,7 +73,7 @@ export default function AdminSidebar({ unread, userEmail }: { unread: number; us
               aria-current={isActive(item.href, item.exact) ? 'page' : undefined}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium mb-1 transition-colors ${
                 isActive(item.href, item.exact)
-                  ? 'bg-primary/20 text-primary-light border border-primary/30'
+                  ? 'bg-primary/20 text-red-200 border border-primary/30'
                   : 'text-text-secondary hover:text-text-primary hover:bg-white/5 border border-transparent'
               }`}
             >

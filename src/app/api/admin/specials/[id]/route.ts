@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite } from '@/lib/admin'
+import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite, adminError, isGone } from '@/lib/admin'
 import { specialUpdateSchema } from '@/lib/validations'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -15,8 +15,7 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     revalidateSite('specials')
     return NextResponse.json(special)
   } catch (error) {
-    console.error('PUT /api/admin/specials/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to update special' }, { status: 500 })
+    return adminError('PUT /api/admin/specials/[id]', error, 'Failed to update special')
   }
 }
 
@@ -28,7 +27,7 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
     revalidateSite('specials')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('DELETE /api/admin/specials/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to delete special' }, { status: 500 })
+    if (isGone(error)) return NextResponse.json({ success: true }) // already deleted, e.g. by someone else
+    return adminError('DELETE /api/admin/specials/[id]', error, 'Failed to delete special')
   }
 }

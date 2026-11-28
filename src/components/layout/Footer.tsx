@@ -122,7 +122,7 @@ export default function Footer({ settings: s }: FooterProps) {
             <h3 className="text-text-primary font-semibold mb-1">Stay in the Loop</h3>
             <p className="text-xs mb-1">Get notified about weekend specials and new menu items.</p>
             <EmailSignup />
-            <p className="text-xs text-text-secondary/50 mt-2">No spam. Unsubscribe anytime.</p>
+            <p className="text-xs text-text-secondary/75 mt-2">No spam. Unsubscribe anytime.</p>
           </div>
         </div>
 
@@ -131,7 +131,7 @@ export default function Footer({ settings: s }: FooterProps) {
           {s.taglineHindi && <p className="italic text-secondary">&ldquo;{s.taglineHindi}&rdquo;</p>}
         </div>
         <div className="text-center mt-4">
-          <Link href="/admin/login" className="text-white/30 hover:text-white/60 text-[11px] transition-colors">
+          <Link href="/admin/login" className="text-white/60 hover:text-white/90 text-[11px] transition-colors">
             Staff Login
           </Link>
         </div>

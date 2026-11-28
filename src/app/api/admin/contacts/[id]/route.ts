@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin, unauthorized, badRequest, zodMessage } from '@/lib/admin'
+import { requireAdmin, unauthorized, badRequest, zodMessage, adminError, isGone } from '@/lib/admin'
 import { inquiryUpdateSchema } from '@/lib/validations'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -14,8 +14,7 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     const updated = await prisma.contactSubmission.update({ where: { id }, data: parsed.data })
     return NextResponse.json(updated)
   } catch (error) {
-    console.error('PUT /api/admin/contacts/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to update message' }, { status: 500 })
+    return adminError('PUT /api/admin/contacts/[id]', error, 'Failed to update message')
   }
 }
 
@@ -26,7 +25,7 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
     await prisma.contactSubmission.delete({ where: { id } })
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('DELETE /api/admin/contacts/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to delete message' }, { status: 500 })
+    if (isGone(error)) return NextResponse.json({ success: true }) // already deleted, e.g. by someone else
+    return adminError('DELETE /api/admin/contacts/[id]', error, 'Failed to delete message')
   }
 }

@@ -9,7 +9,7 @@ export async function PUT(request: NextRequest) {
   const session = await requireAdmin()
   if (!session) return unauthorized()
   const userId = session.user!.id!
-  if (!rateLimit(`pwchange:${userId}`, 10, 15 * 60 * 1000)) {
+  if (!(await rateLimit(`pwchange:${userId}`, 10, 15 * 60 * 1000))) {
     return NextResponse.json({ error: 'Too many attempts. Try again in 15 minutes.' }, { status: 429 })
   }
   const parsed = passwordChangeSchema.safeParse(await request.json().catch(() => ({})))

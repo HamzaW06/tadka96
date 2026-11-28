@@ -14,3 +14,6 @@ export function truncate(str: string, maxLength: number): string {
   if (str.length <= maxLength) return str
   return str.slice(0, maxLength) + '...'
 }
+
+/** A page on this site (/menu) or an http(s) web address — never javascript:, data: or //other-site. */
+export const isSafeLink = (v: string) => /^\/(?![/\\])\S*$/.test(v) || /^https?:\/\/\S+$/i.test(v)

@@ -32,7 +32,7 @@ export default async function OrderPage() {
       description: 'Order directly from us — skip the line and the app fees.',
       href: s.onlineOrderUrl,
       cta: 'Start Your Order',
-      className: 'bg-primary hover:bg-primary-dark',
+      className: 'bg-primary hover:bg-primary-dark text-white',
       icon: '🛍️',
       external: true,
     },
@@ -41,7 +41,7 @@ export default async function OrderPage() {
       description: 'Pickup, large orders or special requests — we’re happy to help.',
       href: s.phoneHref,
       cta: s.phone,
-      className: s.onlineOrderUrl ? 'bg-white/10 hover:bg-white/20' : 'bg-primary hover:bg-primary-dark',
+      className: `${s.onlineOrderUrl ? 'bg-white/10 hover:bg-white/20' : 'bg-primary hover:bg-primary-dark'} text-white`,
       icon: '📞',
       external: false,
     },
@@ -50,7 +50,7 @@ export default async function OrderPage() {
       description: 'Delivery to your door through DoorDash.',
       href: s.doordashUrl,
       cta: 'Order on DoorDash',
-      className: 'bg-[#EB1700] hover:bg-red-700',
+      className: 'bg-[#EB1700] hover:bg-red-700 text-white',
       icon: '🚗',
       external: true,
     },
@@ -59,7 +59,7 @@ export default async function OrderPage() {
       description: 'Delivery through Uber Eats.',
       href: s.ubereatsUrl,
       cta: 'Order on Uber Eats',
-      className: 'bg-[#06C167] hover:bg-green-600 text-dark-bg',
+      className: 'bg-[#06C167] hover:bg-green-600 text-black',
       icon: '🛵',
       external: true,
     },
@@ -68,7 +68,7 @@ export default async function OrderPage() {
       description: 'Delivery through Grubhub.',
       href: s.grubhubUrl,
       cta: 'Order on Grubhub',
-      className: 'bg-[#FF8000] hover:bg-orange-600',
+      className: 'bg-[#FF8000] hover:bg-orange-600 text-black',
       icon: '🥡',
       external: true,
     },
@@ -82,7 +82,7 @@ export default async function OrderPage() {
           <h1 className="font-heading text-4xl sm:text-5xl font-bold text-text-primary mb-3">Order Tadka 96</h1>
           <p className="text-text-secondary max-w-xl mx-auto">
             Pickup or delivery — choose whatever is easiest for you. Not sure what to get?{' '}
-            <Link href="/menu" className="text-accent hover:underline">Browse the menu</Link>.
+            <Link href="/menu" className="text-accent underline underline-offset-2 hover:text-secondary">Browse the menu</Link>.
           </p>
         </div>
 
@@ -101,7 +101,7 @@ export default async function OrderPage() {
               <a
                 href={o.href}
                 {...(o.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                className={`inline-flex items-center gap-2 text-white font-semibold px-5 py-2.5 rounded-full text-sm transition-colors ${o.className}`}
+                className={`inline-flex items-center gap-2 font-semibold px-5 py-2.5 rounded-full text-sm transition-colors ${o.className}`}
               >
                 {!o.external && <PhoneIcon className="w-4 h-4" />}
                 {o.cta}

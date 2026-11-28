@@ -59,7 +59,7 @@ export default function ReviewsSection({ reviews, rating, reviewCount, reviewUrl
               <blockquote className="text-text-secondary text-sm leading-relaxed flex-1">&ldquo;{review.text}&rdquo;</blockquote>
               <figcaption className="text-text-primary font-semibold text-sm">
                 {review.name}
-                {review.date && <span className="text-text-secondary/60 font-normal text-xs"> · {review.date}</span>}
+                {review.date && <span className="text-text-secondary/75 font-normal text-xs"> · {review.date}</span>}
               </figcaption>
             </figure>
           ))}

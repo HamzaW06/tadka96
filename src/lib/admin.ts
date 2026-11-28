@@ -36,3 +36,37 @@ export function revalidateSite(...tags: Array<'menu' | 'settings' | 'specials'>)
   for (const tag of tags) revalidateTag(tag)
   revalidatePath('/', 'layout')
 }
+
+/** The Prisma error code of a database error, if it is one (e.g. P2025 = record not found). */
+function dbErrorCode(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' && /^P\d{4}$/.test(code) ? code : undefined
+}
+
+/** True when the record no longer exists — usually another staff member deleted it. */
+export const isGone = (error: unknown) => dbErrorCode(error) === 'P2025'
+
+/**
+ * The response for an error caught in an admin route. Problems caused by a stale
+ * screen (someone else deleted the record, or changed it at the same moment) get a
+ * clear "refresh the page" message instead of a generic failure; anything
+ * unexpected is logged and reported with `fallback`.
+ */
+export function adminError(
+  where: string,
+  error: unknown,
+  fallback: string,
+  messages: { notFound?: string; related?: string } = {}
+) {
+  if (error instanceof SyntaxError) return badRequest('Invalid request.')
+  switch (dbErrorCode(error)) {
+    case 'P2025': // record to update was not found
+      return NextResponse.json({ error: messages.notFound ?? 'Someone else deleted this. Refresh the page.' }, { status: 404 })
+    case 'P2003': // a linked record is missing (e.g. the item's category was deleted)
+      return badRequest(messages.related ?? 'That category no longer exists. Refresh the page.')
+    case 'P2002': // unique value taken by a simultaneous save
+      return NextResponse.json({ error: 'Someone else just saved the same thing. Refresh the page and try again.' }, { status: 409 })
+  }
+  console.error(`${where} error:`, error)
+  return NextResponse.json({ error: fallback }, { status: 500 })
+}

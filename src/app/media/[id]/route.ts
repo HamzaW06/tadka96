@@ -13,7 +13,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         'Content-Type': image.contentType,
         'Content-Length': String(image.size),
         // Images are immutable: a new upload always gets a new id.
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        // s-maxage lets Vercel's CDN keep a copy too, so repeat views skip the database.
+        'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable',
       },
     })
   } catch (error) {

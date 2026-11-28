@@ -213,7 +213,7 @@ export default function AdminMenuClient({ initialCategories, initialItems, initi
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.image} alt="" className={`w-full h-full object-cover ${item.isAvailable ? '' : 'grayscale'}`} loading="lazy" />
         ) : (
-          <span className="text-text-secondary/40 text-[10px]">No photo</span>
+          <span className="text-text-secondary/75 text-[10px]">No photo</span>
         )}
       </button>
       <div className="min-w-0 flex-1">
@@ -250,7 +250,7 @@ export default function AdminMenuClient({ initialCategories, initialItems, initi
           type="button"
           onClick={() => patchItem(item, { isBestSeller: !item.isBestSeller }, item.isBestSeller ? 'Removed from best sellers' : 'Added to best sellers')}
           disabled={busyId === item.id}
-          className={`text-xs px-2.5 py-1.5 rounded-full border ${item.isBestSeller ? 'bg-secondary/20 border-secondary/40 text-secondary' : 'border-white/10 text-text-secondary/60 hover:text-text-secondary'}`}
+          className={`text-xs px-2.5 py-1.5 rounded-full border ${item.isBestSeller ? 'bg-secondary/20 border-secondary/40 text-secondary' : 'border-white/10 text-text-secondary/75 hover:text-text-secondary'}`}
           aria-pressed={item.isBestSeller}
           title="Best seller (shown on homepage)"
         >

@@ -31,7 +31,7 @@ export default function InfoBar({ hoursConfig, hoursLines, addressLine1, address
       <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-2 md:grid-cols-4 gap-6">
         <Item icon={<ClockIcon />} title="Hours">
           {hoursLines.map((l) => (
-            <p key={l.label} className={`text-xs ${l.closed ? 'text-red-400/80' : 'text-text-secondary'}`}>
+            <p key={l.label} className={`text-xs ${l.closed ? 'text-red-400' : 'text-text-secondary'}`}>
               {l.label}: {l.value}
             </p>
           ))}

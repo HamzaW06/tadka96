@@ -1,15 +1,18 @@
 /** @type {import('next').NextConfig} */
 const isDev = process.env.NODE_ENV !== 'production'
+// Vercel adds its comment toolbar to preview links; allow it there only, so
+// the live site keeps the strict policy.
+const toolbar = (sources) => (process.env.VERCEL_ENV === 'preview' ? ` ${sources}` : '')
 
 const csp = [
   "default-src 'self'",
   // Next.js needs 'unsafe-eval' only in development (fast refresh).
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://va.vercel-scripts.com`,
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://va.vercel-scripts.com${toolbar('https://vercel.live')}`,
+  `style-src 'self' 'unsafe-inline'${toolbar('https://vercel.live')}`,
+  `font-src 'self' data:${toolbar('https://vercel.live https://assets.vercel.com')}`,
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https:",
-  'frame-src https://www.google.com https://maps.google.com',
+  `connect-src 'self' https:${toolbar('wss://ws-us3.pusher.com')}`,
+  `frame-src https://www.google.com https://maps.google.com${toolbar('https://vercel.live')}`,
   "worker-src 'self' blob:",
   "base-uri 'self'",
   "form-action 'self'",

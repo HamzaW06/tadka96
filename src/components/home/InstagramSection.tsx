@@ -27,7 +27,7 @@ export default function InstagramSection({ handle, instagramUrl, facebookUrl }: 
               href={facebookUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 bg-[#1877F2] hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-full transition-all hover:-translate-y-0.5"
+              className="inline-flex items-center justify-center gap-2 bg-[#166FE5] hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-full transition-all hover:-translate-y-0.5"
             >
               <FacebookIcon />
               Follow on Facebook

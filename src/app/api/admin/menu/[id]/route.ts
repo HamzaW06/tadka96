@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite } from '@/lib/admin'
+import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite, adminError, isGone } from '@/lib/admin'
 import { menuItemUpdateSchema } from '@/lib/validations'
 
 type Ctx = { params: Promise<{ id: string }> }
@@ -27,8 +27,7 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     revalidateSite('menu')
     return NextResponse.json(item)
   } catch (error) {
-    console.error('PUT /api/admin/menu/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to update item' }, { status: 500 })
+    return adminError('PUT /api/admin/menu/[id]', error, 'Failed to update item')
   }
 }
 
@@ -40,7 +39,7 @@ export async function DELETE(_req: NextRequest, { params }: Ctx) {
     revalidateSite('menu')
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('DELETE /api/admin/menu/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to delete item' }, { status: 500 })
+    if (isGone(error)) return NextResponse.json({ success: true }) // already deleted, e.g. by someone else
+    return adminError('DELETE /api/admin/menu/[id]', error, 'Failed to delete item')
   }
 }

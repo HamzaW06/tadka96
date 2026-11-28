@@ -46,7 +46,7 @@ export default function FaqClient({ sections, phone, phoneHref }: { sections: Fa
           <h1 className="font-heading text-4xl sm:text-5xl font-bold text-text-primary mb-3">Frequently Asked Questions</h1>
           <p className="text-text-secondary">
             Everything you need to know about Tadka 96. Can&apos;t find your answer?{' '}
-            <Link href="/contact" className="text-accent hover:underline">Contact us</Link>.
+            <Link href="/contact" className="text-accent underline underline-offset-2 hover:text-secondary">Contact us</Link>.
           </p>
         </div>
 

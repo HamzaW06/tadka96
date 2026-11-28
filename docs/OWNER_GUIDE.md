@@ -72,7 +72,7 @@ Everything sent through the website's contact form and catering form lands in th
 | *Ordering & Social* | DoorDash / Uber Eats / Grubhub / direct ordering links, Instagram, Facebook, TikTok, your Google rating and review links |
 | *Website Text* | Taglines, “Our Story” (About page), menu intro, gratuity note, catering headline |
 | *Reviews* | The customer reviews shown on the homepage — paste favorites from Google |
-| *Subscribers* | People who signed up for updates. **Download CSV** to import into Mailchimp, Gmail, etc. |
+| *Subscribers* | People who signed up for updates. **Download CSV** to import into Mailchimp, Gmail, etc. The page lists the newest 500; the CSV and **Copy all emails** include everyone. |
 
 Keep your **Google rating** up to date under *Ordering & Social* (check it on your Google Business Profile every month or so). Leave it blank to hide the badge.
 
@@ -81,6 +81,7 @@ Keep your **Google rating** up to date under *Ordering & Social* (check it on yo
 ## Staff accounts & passwords
 
 - Add or remove people under *Account & Staff*. Removing someone signs them out immediately.
+- **Locked out after wrong passwords?** After 10 wrong tries, sign-in pauses for 15 minutes *on that device only* — sign in from another phone or computer, or wait. Correct sign-ins never count.
 - **Forgot your password?** Another staff member can't see it, but if anyone else has a login they can add you again with a new temporary password. If nobody can sign in, ask your web person to do an emergency reset (below).
 
 ---

@@ -90,7 +90,7 @@ function LoginForm() {
             </button>
           </form>
         </div>
-        <p className="text-center text-text-secondary/60 text-xs mt-4">
+        <p className="text-center text-text-secondary/75 text-xs mt-4">
           Forgot your password? Ask another staff admin to reset it, or see the owner&apos;s guide.
         </p>
         <p className="text-center mt-3">

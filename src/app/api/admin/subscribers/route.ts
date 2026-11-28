@@ -7,7 +7,8 @@ export async function GET(request: NextRequest) {
   if (!(await requireAdmin())) return unauthorized()
   const subscribers = await prisma.emailSignup.findMany({ orderBy: { createdAt: 'desc' } })
   if (request.nextUrl.searchParams.get('format') === 'csv') {
-    const escape = (v: string) => `"${v.replace(/"/g, '""')}"`
+    // A leading ' stops spreadsheet apps from running a cell as a formula.
+    const escape = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`
     const rows = [
       'email,source,signed_up',
       ...subscribers.map((s) => [escape(s.email), escape(s.source), s.createdAt.toISOString()].join(',')),

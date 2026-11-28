@@ -1,4 +1,5 @@
 import 'server-only'
+import { SITE_URL } from '@/lib/settings'
 
 interface Submission {
   type: string
@@ -22,7 +23,7 @@ export async function notifyNewSubmission(sub: Submission, to: string): Promise<
   if (!apiKey || !to) return
 
   const from = process.env.NOTIFY_FROM || 'Tadka 96 Website <onboarding@resend.dev>'
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '')
+  const site = SITE_URL
   const isCatering = sub.type === 'catering'
   const lines = [
     isCatering ? 'New catering inquiry from the website' : 'New message from the website',

@@ -36,9 +36,10 @@ Default admin login (unless you set `ADMIN_EMAIL` / `ADMIN_PASSWORD`): `admin@ta
 Set `SKIP_DB_SYNC=1` to build without a database connection.
 
 ### Vercel (recommended)
-1. Create a Postgres database (Vercel → Storage → Neon, or neon.tech) and copy its connection string.
-2. Import the repo in Vercel and set `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL` (and optionally `RESEND_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
-3. Deploy. Vercel Analytics is enabled automatically on Vercel.
+1. Create a Postgres database (Vercel → Storage → Neon, or neon.tech). The Neon integration adds `DATABASE_URL` and `DATABASE_URL_UNPOOLED`; schema changes automatically use the unpooled one.
+2. Import the repo in Vercel and set `AUTH_SECRET` (and optionally `RESEND_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`). `NEXT_PUBLIC_SITE_URL` is optional on Vercel — the production domain is detected automatically.
+3. Leave **Settings → Build & Deployment → Build Command** empty (or `npm run build`). A custom command such as `prisma generate && next build` skips the database sync and new features will fail.
+4. Deploy. Vercel Analytics is enabled automatically on Vercel.
 
 ### Replit / any Node host
 `.replit` is configured (`npm run build`, then `npm run start` on `$PORT`). Add the same variables as Secrets. Works on any long-running Node host as well.
@@ -49,7 +50,7 @@ Set `SKIP_DB_SYNC=1` to build without a database connection.
 |---|---|---|
 | `DATABASE_URL` | ✅ | PostgreSQL connection string |
 | `AUTH_SECRET` | ✅ | Signs admin sessions (`openssl rand -base64 32`). `NEXTAUTH_SECRET` also accepted |
-| `NEXT_PUBLIC_SITE_URL` | ✅ | Canonical URL for SEO, sitemap and email links |
+| `NEXT_PUBLIC_SITE_URL` | ✅ (auto on Vercel) | Canonical URL for SEO, sitemap and email links |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | – | First admin account (only used when no admin exists) |
 | `ADMIN_RESET_PASSWORD` | – | `true` + the two above → resets that account's password on next build. Remove afterwards |
 | `RESEND_API_KEY` / `NOTIFY_FROM` | – | Email alerts for new messages & catering requests via [Resend](https://resend.com) |

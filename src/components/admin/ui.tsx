@@ -167,6 +167,31 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 // ─── Image upload ───────────────────────────────────────────────────────────
+/**
+ * Shrinks large photos in the browser before uploading. Hosts like Vercel reject
+ * request bodies over ~4.5 MB, and phone photos are often bigger than that.
+ * Falls back to the original file if the browser can't decode it.
+ */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  const MAX_EDGE = 2000
+  if (file.size < 1_500_000 && /^image\/(jpe?g|png|webp)$/.test(file.type)) return file
+  try {
+    const bitmap = await createImageBitmap(file) // applies EXIF rotation in modern browsers
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close?.()
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86))
+    return blob && blob.size < file.size ? blob : file
+  } catch {
+    return file
+  }
+}
+
 export function ImageUploader({ value, onChange }: { value: string; onChange: (url: string) => void }) {
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
@@ -175,11 +200,13 @@ export function ImageUploader({ value, onChange }: { value: string; onChange: (u
   const upload = async (file: File) => {
     setUploading(true)
     setError('')
-    const fd = new FormData()
-    fd.append('file', file)
     try {
+      const photo = await shrinkPhoto(file)
+      const fd = new FormData()
+      fd.append('file', photo, photo === file ? file.name : file.name.replace(/\.[^.]+$/, '') + '.jpg')
       const res = await fetch('/api/admin/upload', { method: 'POST', body: fd })
       const data = await res.json().catch(() => ({}))
+      if (res.status === 413) throw new Error('That photo is too large. Please try a smaller one.')
       if (!res.ok) throw new Error(data.error || 'Upload failed')
       onChange(data.url)
     } catch (e) {

@@ -40,7 +40,16 @@ export interface SiteSettings {
   siteUrl: string
 }
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://tadka96.com').replace(/\/$/, '')
+function resolveSiteUrl(): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL
+  // On Vercel these are set automatically; the production URL follows any custom
+  // domain added later, so nothing needs updating when tadka96.com goes live.
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
+  return 'http://localhost:3000'
+}
+
+export const SITE_URL = resolveSiteUrl().replace(/\/$/, '')
 
 const loadRawSettings = unstable_cache(
   async () => {

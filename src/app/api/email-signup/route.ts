@@ -1,34 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
 import { rateLimit, getClientIp } from '@/lib/rate-limit'
 
 const schema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  source: z.string().optional().default('footer'),
+  email: z.string().trim().toLowerCase().email('Please enter a valid email address').max(200),
+  source: z.string().max(40).optional().default('footer'),
+  website: z.string().max(500).optional(),
 })
 
 export async function POST(req: NextRequest) {
-  // 3 signups per hour per IP
-  if (!rateLimit(getClientIp(req), 3, 60 * 60 * 1000)) {
+  if (!rateLimit(`signup:${getClientIp(req)}`, 5, 60 * 60 * 1000)) {
     return NextResponse.json({ error: 'Too many requests. Try again later.' }, { status: 429 })
   }
-
   try {
-    const body = await req.json()
-    const data = schema.parse(body)
-
+    const parsed = schema.safeParse(await req.json())
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid email' }, { status: 400 })
+    }
+    if (parsed.data.website) return NextResponse.json({ success: true })
     await prisma.emailSignup.upsert({
-      where: { email: data.email },
+      where: { email: parsed.data.email },
       update: {},
-      create: { email: data.email, source: data.source },
+      create: { email: parsed.data.email, source: parsed.data.source },
     })
-
     return NextResponse.json({ success: true })
   } catch (err) {
-    if (err instanceof z.ZodError) {
-      return NextResponse.json({ error: err.errors[0].message }, { status: 400 })
-    }
+    console.error('POST /api/email-signup error:', err)
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 })
   }
 }

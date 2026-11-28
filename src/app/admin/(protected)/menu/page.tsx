@@ -1,25 +1,27 @@
 import { prisma } from '@/lib/prisma'
 import AdminMenuClient from '@/components/admin/AdminMenuClient'
+import { PageHeader } from '@/components/admin/ui'
 
-export default async function AdminMenuPage() {
+export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Menu' }
+
+export default async function AdminMenuPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+  const { filter } = await searchParams
   const [categories, items] = await Promise.all([
-    prisma.category.findMany({ orderBy: { sortOrder: 'asc' } }),
+    prisma.category.findMany({ orderBy: { sortOrder: 'asc' }, include: { _count: { select: { items: true } } } }),
     prisma.menuItem.findMany({
-      orderBy: [{ categoryId: 'asc' }, { sortOrder: 'asc' }],
-      include: { category: true },
+      orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+      include: { category: { select: { id: true, name: true, slug: true } } },
     }),
   ])
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="font-heading text-3xl font-bold text-text-primary mb-1">Menu Management</h1>
-        <p className="text-text-secondary">Add, edit, and manage your menu items and categories.</p>
-      </div>
-      <AdminMenuClient
-        initialCategories={categories}
-        initialItems={items as Parameters<typeof AdminMenuClient>[0]['initialItems']}
+      <PageHeader
+        title="Menu"
+        description="Update dishes, prices and photos. Changes appear on the website right away."
       />
+      <AdminMenuClient initialCategories={categories} initialItems={items} initialFilter={filter === 'soldout' ? 'soldout' : 'all'} />
     </div>
   )
 }

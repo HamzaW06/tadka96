@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useCallback } from 'react'
-import MenuItemForm from '@/components/admin/MenuItemForm'
+import { useMemo, useState, type FormEvent } from 'react'
+import MenuItemForm, { type EditableItem } from '@/components/admin/MenuItemForm'
+import { api, btnDanger, btnPrimary, btnSecondary, cardClass, Field, inputClass, Modal, useToast } from '@/components/admin/ui'
 import { formatPrice } from '@/lib/utils'
 
 interface Category {
@@ -9,6 +10,8 @@ interface Category {
   name: string
   slug: string
   note: string | null
+  sortOrder: number
+  _count?: { items: number }
 }
 
 interface MenuItem {
@@ -22,238 +25,416 @@ interface MenuItem {
   categoryId: string
   isBestSeller: boolean
   isSpicy: boolean
+  isVegetarian: boolean
   isAvailable: boolean
   sortOrder: number
-  category: {
-    id: string
-    name: string
-    slug: string
-  }
+  category: { id: string; name: string; slug: string }
 }
 
-interface AdminMenuClientProps {
+interface Props {
   initialCategories: Category[]
   initialItems: MenuItem[]
+  initialFilter: 'all' | 'soldout'
 }
 
-export default function AdminMenuClient({ initialCategories, initialItems }: AdminMenuClientProps) {
+const toEditable = (i: MenuItem): Partial<EditableItem> => ({
+  id: i.id,
+  name: i.name,
+  description: i.description || '',
+  price: String(i.price),
+  priceSmall: i.priceSmall?.toString() || '',
+  priceLarge: i.priceLarge?.toString() || '',
+  categoryId: i.categoryId,
+  image: i.image || '',
+  isBestSeller: i.isBestSeller,
+  isSpicy: i.isSpicy,
+  isVegetarian: i.isVegetarian,
+  isAvailable: i.isAvailable,
+})
+
+function ArrowButtons({ onUp, onDown, disabledUp, disabledDown, label }: { onUp: () => void; onDown: () => void; disabledUp: boolean; disabledDown: boolean; label: string }) {
+  const cls = 'w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-20 disabled:hover:bg-white/5 text-text-secondary flex items-center justify-center'
+  return (
+    <div className="flex flex-col gap-1">
+      <button type="button" onClick={onUp} disabled={disabledUp} className={cls} aria-label={`Move ${label} up`}>▲</button>
+      <button type="button" onClick={onDown} disabled={disabledDown} className={cls} aria-label={`Move ${label} down`}>▼</button>
+    </div>
+  )
+}
+
+export default function AdminMenuClient({ initialCategories, initialItems, initialFilter }: Props) {
+  const toast = useToast()
+  const [tab, setTab] = useState<'items' | 'categories'>('items')
   const [items, setItems] = useState<MenuItem[]>(initialItems)
-  const [categories] = useState<Category[]>(initialCategories)
+  const [categories, setCategories] = useState<Category[]>(initialCategories)
   const [activeCategory, setActiveCategory] = useState<string>('all')
-  const [showForm, setShowForm] = useState(false)
-  const [editingItem, setEditingItem] = useState<MenuItem | null>(null)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'soldout'>(initialFilter)
+  const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState<Partial<EditableItem> | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [editingCategory, setEditingCategory] = useState<Partial<Category> | null>(null)
 
-  const filteredItems = items.filter((item) => {
-    const matchesCategory = activeCategory === 'all' || item.categoryId === activeCategory
-    const matchesSearch = !searchQuery || item.name.toLowerCase().includes(searchQuery.toLowerCase())
-    return matchesCategory && matchesSearch
-  })
+  const sortedCategories = useMemo(() => [...categories].sort((a, b) => a.sortOrder - b.sortOrder), [categories])
+  const itemsByCategory = useMemo(() => {
+    const map = new Map<string, MenuItem[]>()
+    for (const c of sortedCategories) map.set(c.id, [])
+    for (const i of items) map.get(i.categoryId)?.push(i)
+    map.forEach((list) => list.sort((a, b) => a.sortOrder - b.sortOrder))
+    return map
+  }, [items, sortedCategories])
 
-  const refresh = useCallback(async () => {
-    const res = await fetch('/api/admin/menu')
-    if (res.ok) {
-      const data = await res.json()
-      setItems(data)
-    }
-  }, [])
+  const q = search.trim().toLowerCase()
+  const filtering = q !== '' || statusFilter !== 'all'
+  const matches = (i: MenuItem) =>
+    (statusFilter === 'all' || !i.isAvailable) && (!q || i.name.toLowerCase().includes(q) || (i.description || '').toLowerCase().includes(q))
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this item?')) return
-    setDeletingId(id)
+  // ── Item actions ─────────────────────────────────────────────────────────
+  const patchItem = async (item: MenuItem, data: Partial<MenuItem>, message: string) => {
+    setBusyId(item.id)
+    const before = items
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, ...data } : i)))
     try {
-      const res = await fetch(`/api/admin/menu/${id}`, { method: 'DELETE' })
-      if (res.ok) {
-        setItems((prev) => prev.filter((i) => i.id !== id))
-      }
+      await api(`/api/admin/menu/${item.id}`, { method: 'PUT', body: data })
+      toast(message)
+    } catch (e) {
+      setItems(before)
+      toast(e instanceof Error ? e.message : 'Update failed', 'error')
     } finally {
-      setDeletingId(null)
+      setBusyId(null)
     }
   }
 
-  const handleToggleAvailable = async (item: MenuItem) => {
-    const res = await fetch(`/api/admin/menu/${item.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isAvailable: !item.isAvailable }),
-    })
-    if (res.ok) {
-      setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, isAvailable: !i.isAvailable } : i))
-      )
+  const deleteItem = async (item: MenuItem) => {
+    if (!confirm(`Delete “${item.name}” from the menu? This can't be undone.\n\nTip: to hide it temporarily, mark it Sold out instead.`)) return
+    setBusyId(item.id)
+    try {
+      await api(`/api/admin/menu/${item.id}`, { method: 'DELETE' })
+      setItems((prev) => prev.filter((i) => i.id !== item.id))
+      toast(`Deleted ${item.name}`)
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Delete failed', 'error')
+    } finally {
+      setBusyId(null)
     }
   }
+
+  const moveItem = async (categoryId: string, index: number, dir: -1 | 1) => {
+    const list = [...(itemsByCategory.get(categoryId) || [])]
+    const target = index + dir
+    if (target < 0 || target >= list.length) return
+    ;[list[index], list[target]] = [list[target], list[index]]
+    const order = new Map(list.map((i, idx) => [i.id, idx + 1]))
+    const before = items
+    setItems((prev) => prev.map((i) => (order.has(i.id) ? { ...i, sortOrder: order.get(i.id)! } : i)))
+    try {
+      await api('/api/admin/menu/reorder', { method: 'PUT', body: { ids: list.map((i) => i.id) } })
+    } catch (e) {
+      setItems(before)
+      toast(e instanceof Error ? e.message : 'Reorder failed', 'error')
+    }
+  }
+
+  const onItemSaved = (saved: unknown) => {
+    const item = saved as MenuItem
+    setItems((prev) => (prev.some((i) => i.id === item.id) ? prev.map((i) => (i.id === item.id ? item : i)) : [...prev, item]))
+    toast(editing?.id ? `Saved ${item.name}` : `Added ${item.name}`)
+    setEditing(null)
+  }
+
+  // ── Category actions ────────────────────────────────────────────────────
+  const saveCategory = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!editingCategory) return
+    try {
+      const body = { name: editingCategory.name || '', note: editingCategory.note || '' }
+      const saved = editingCategory.id
+        ? await api<Category>(`/api/admin/categories/${editingCategory.id}`, { method: 'PUT', body })
+        : await api<Category>('/api/admin/categories', { method: 'POST', body })
+      setCategories((prev) => (prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [...prev, saved]))
+      // keep item category labels in sync
+      setItems((prev) => prev.map((i) => (i.categoryId === saved.id ? { ...i, category: { ...i.category, name: saved.name } } : i)))
+      toast(editingCategory.id ? 'Category saved' : 'Category added')
+      setEditingCategory(null)
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save category', 'error')
+    }
+  }
+
+  const deleteCategory = async (cat: Category) => {
+    const count = itemsByCategory.get(cat.id)?.length || 0
+    if (count > 0) {
+      toast(`Move or delete the ${count} item(s) in “${cat.name}” first.`, 'error')
+      return
+    }
+    if (!confirm(`Delete the “${cat.name}” category?`)) return
+    try {
+      await api(`/api/admin/categories/${cat.id}`, { method: 'DELETE' })
+      setCategories((prev) => prev.filter((c) => c.id !== cat.id))
+      toast('Category deleted')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Delete failed', 'error')
+    }
+  }
+
+  const moveCategory = async (index: number, dir: -1 | 1) => {
+    const list = [...sortedCategories]
+    const target = index + dir
+    if (target < 0 || target >= list.length) return
+    ;[list[index], list[target]] = [list[target], list[index]]
+    const before = categories
+    setCategories(list.map((c, i) => ({ ...c, sortOrder: i + 1 })))
+    try {
+      await api('/api/admin/categories/reorder', { method: 'PUT', body: { ids: list.map((c) => c.id) } })
+    } catch (err) {
+      setCategories(before)
+      toast(err instanceof Error ? err.message : 'Reorder failed', 'error')
+    }
+  }
+
+  // ── Render helpers ──────────────────────────────────────────────────────
+  const renderItem = (item: MenuItem, index: number, list: MenuItem[], showCategory: boolean) => (
+    <li key={item.id} className={`flex items-center gap-3 p-3 ${busyId === item.id ? 'opacity-60' : ''}`}>
+      {!filtering && (
+        <ArrowButtons
+          label={item.name}
+          onUp={() => moveItem(item.categoryId, index, -1)}
+          onDown={() => moveItem(item.categoryId, index, 1)}
+          disabledUp={index === 0}
+          disabledDown={index === list.length - 1}
+        />
+      )}
+      <button
+        type="button"
+        onClick={() => setEditing(toEditable(item))}
+        className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden bg-dark-bg border border-white/10 shrink-0"
+        aria-label={`Edit ${item.name}`}
+      >
+        {item.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={item.image} alt="" className={`w-full h-full object-cover ${item.isAvailable ? '' : 'grayscale'}`} loading="lazy" />
+        ) : (
+          <span className="text-text-secondary/40 text-[10px]">No photo</span>
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={() => setEditing(toEditable(item))} className="text-left">
+          <p className={`font-medium text-sm sm:text-base ${item.isAvailable ? 'text-text-primary' : 'text-text-secondary line-through'}`}>{item.name}</p>
+        </button>
+        <p className="text-xs text-text-secondary flex flex-wrap gap-x-2 gap-y-0.5 items-center">
+          <span className="text-accent font-semibold">
+            {item.priceSmall != null && item.priceLarge != null
+              ? `${formatPrice(item.priceSmall)} / ${formatPrice(item.priceLarge)}`
+              : formatPrice(item.price)}
+          </span>
+          {showCategory && <span>{item.category.name}</span>}
+          {item.isVegetarian && <span title="Vegetarian">🌿</span>}
+          {item.isSpicy && <span title="Spicy">🌶️</span>}
+          {!item.image && <span className="text-amber-400/80">needs photo</span>}
+        </p>
+      </div>
+      <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={() => patchItem(item, { isAvailable: !item.isAvailable }, item.isAvailable ? `${item.name} marked sold out` : `${item.name} is back on`)}
+          disabled={busyId === item.id}
+          className={`text-xs px-3 py-1.5 rounded-full font-semibold border transition-colors ${
+            item.isAvailable
+              ? 'bg-green-900/30 border-green-700/40 text-green-400 hover:bg-green-900/50'
+              : 'bg-red-900/30 border-red-700/40 text-red-300 hover:bg-red-900/50'
+          }`}
+          title="Tap to toggle"
+        >
+          {item.isAvailable ? 'Available' : 'Sold out'}
+        </button>
+        <button
+          type="button"
+          onClick={() => patchItem(item, { isBestSeller: !item.isBestSeller }, item.isBestSeller ? 'Removed from best sellers' : 'Added to best sellers')}
+          disabled={busyId === item.id}
+          className={`text-xs px-2.5 py-1.5 rounded-full border ${item.isBestSeller ? 'bg-secondary/20 border-secondary/40 text-secondary' : 'border-white/10 text-text-secondary/60 hover:text-text-secondary'}`}
+          aria-pressed={item.isBestSeller}
+          title="Best seller (shown on homepage)"
+        >
+          ⭐
+        </button>
+        <div className="hidden sm:flex">
+          <button type="button" onClick={() => setEditing(toEditable(item))} className="text-accent hover:text-secondary text-xs font-medium px-2 py-1.5">Edit</button>
+          <button type="button" onClick={() => deleteItem(item)} className="text-red-400 hover:text-red-300 text-xs font-medium px-2 py-1.5">Delete</button>
+        </div>
+      </div>
+    </li>
+  )
+
+  const visibleCategories = activeCategory === 'all' ? sortedCategories : sortedCategories.filter((c) => c.id === activeCategory)
 
   return (
     <div>
-      {/* Top bar */}
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <input
-          type="text"
-          placeholder="Search items..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="bg-card-bg border border-white/10 focus:border-accent rounded-xl px-4 py-2.5 text-text-primary text-sm outline-none transition-colors flex-1 min-w-[200px]"
-        />
-        <button
-          onClick={() => { setEditingItem(null); setShowForm(true) }}
-          className="bg-primary hover:bg-primary-dark text-white font-semibold px-5 py-2.5 rounded-full text-sm transition-colors flex items-center gap-2"
-        >
-          <span>+</span> Add Item
-        </button>
+      <div className="flex gap-1 mb-5 bg-card-bg rounded-2xl border border-white/10 p-1 w-fit" role="tablist">
+        {(['items', 'categories'] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 rounded-xl text-sm font-medium capitalize transition-colors ${tab === t ? 'bg-primary text-white' : 'text-text-secondary hover:text-text-primary'}`}
+          >
+            {t === 'items' ? `Dishes (${items.length})` : `Categories (${categories.length})`}
+          </button>
+        ))}
       </div>
 
-      {/* Category filter */}
-      <div className="flex gap-2 overflow-x-auto category-tabs pb-3 mb-4">
-        <button
-          onClick={() => setActiveCategory('all')}
-          className={`shrink-0 text-xs font-medium px-3 py-1.5 rounded-full transition-colors ${
-            activeCategory === 'all' ? 'bg-primary text-white' : 'bg-white/5 text-text-secondary hover:bg-white/10'
-          }`}
-        >
-          All ({items.length})
-        </button>
-        {categories.map((cat) => {
-          const count = items.filter((i) => i.categoryId === cat.id).length
-          return (
-            <button
-              key={cat.id}
-              onClick={() => setActiveCategory(cat.id)}
-              className={`shrink-0 text-xs font-medium px-3 py-1.5 rounded-full transition-colors ${
-                activeCategory === cat.id ? 'bg-primary text-white' : 'bg-white/5 text-text-secondary hover:bg-white/10'
-              }`}
-            >
-              {cat.name} ({count})
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Form modal */}
-      {showForm && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-card-bg rounded-2xl border border-white/10 w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-heading text-xl font-bold text-text-primary">
-                {editingItem ? 'Edit Item' : 'Add New Item'}
-              </h2>
-              <button
-                onClick={() => { setShowForm(false); setEditingItem(null) }}
-                className="text-text-secondary hover:text-text-primary p-1"
-              >
-                ✕
-              </button>
-            </div>
-            <MenuItemForm
-              categories={categories}
-              initial={editingItem ? {
-                id: editingItem.id,
-                name: editingItem.name,
-                description: editingItem.description || '',
-                price: editingItem.price.toString(),
-                priceSmall: editingItem.priceSmall?.toString() || '',
-                priceLarge: editingItem.priceLarge?.toString() || '',
-                categoryId: editingItem.categoryId,
-                isBestSeller: editingItem.isBestSeller,
-                isSpicy: editingItem.isSpicy,
-                isAvailable: editingItem.isAvailable,
-                image: editingItem.image || '',
-              } : undefined}
-              onSuccess={() => {
-                setShowForm(false)
-                setEditingItem(null)
-                refresh()
-              }}
-              onCancel={() => { setShowForm(false); setEditingItem(null) }}
+      {tab === 'items' ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            <input
+              type="search"
+              placeholder="Search dishes…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className={`${inputClass} flex-1 min-w-[180px]`}
             />
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === 'soldout' ? 'all' : 'soldout')}
+              aria-pressed={statusFilter === 'soldout'}
+              className={statusFilter === 'soldout' ? `${btnSecondary} !border-red-700/60 !text-red-300` : btnSecondary}
+            >
+              Sold out only ({items.filter((i) => !i.isAvailable).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing({ categoryId: activeCategory !== 'all' ? activeCategory : sortedCategories[0]?.id })}
+              className={btnPrimary}
+              disabled={categories.length === 0}
+            >
+              + Add Dish
+            </button>
           </div>
-        </div>
+
+          <div className="flex gap-2 overflow-x-auto category-tabs pb-3 mb-2">
+            {[{ id: 'all', name: 'All' }, ...sortedCategories].map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setActiveCategory(c.id)}
+                className={`shrink-0 text-xs font-medium px-3 py-1.5 rounded-full transition-colors ${
+                  activeCategory === c.id ? 'bg-primary text-white' : 'bg-white/5 text-text-secondary hover:bg-white/10'
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+
+          {!filtering && <p className="text-xs text-text-secondary/70 mb-3">Use ▲ ▼ to change the order dishes appear on the menu.</p>}
+
+          <div className="space-y-4">
+            {visibleCategories.map((cat) => {
+              const list = itemsByCategory.get(cat.id) || []
+              const shown = list.filter(matches)
+              if (filtering && shown.length === 0) return null
+              return (
+                <section key={cat.id} className={cardClass}>
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+                    <h2 className="font-semibold text-text-primary">
+                      {cat.name} <span className="text-text-secondary text-sm font-normal">({list.length})</span>
+                    </h2>
+                    <button type="button" onClick={() => setEditing({ categoryId: cat.id })} className="text-accent text-xs font-medium hover:underline">
+                      + Add here
+                    </button>
+                  </div>
+                  {shown.length === 0 ? (
+                    <p className="p-4 text-sm text-text-secondary">No dishes yet.</p>
+                  ) : (
+                    <ul className="divide-y divide-white/5">
+                      {(filtering ? shown : list).map((item, idx, arr) => renderItem(item, idx, arr, false))}
+                    </ul>
+                  )}
+                </section>
+              )
+            })}
+            {filtering && !visibleCategories.some((c) => (itemsByCategory.get(c.id) || []).some(matches)) && (
+              <p className="text-center text-text-secondary py-10">No dishes match.</p>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex justify-between items-center mb-4 gap-3">
+            <p className="text-sm text-text-secondary">Categories are the sections of your menu. Use ▲ ▼ to reorder them.</p>
+            <button type="button" onClick={() => setEditingCategory({ name: '', note: '' })} className={btnPrimary}>
+              + Add Category
+            </button>
+          </div>
+          <ul className={`${cardClass} divide-y divide-white/5`}>
+            {sortedCategories.map((cat, idx) => (
+              <li key={cat.id} className="flex items-center gap-3 p-3">
+                <ArrowButtons
+                  label={cat.name}
+                  onUp={() => moveCategory(idx, -1)}
+                  onDown={() => moveCategory(idx, 1)}
+                  disabledUp={idx === 0}
+                  disabledDown={idx === sortedCategories.length - 1}
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-text-primary font-medium">
+                    {cat.name} <span className="text-text-secondary text-sm font-normal">· {itemsByCategory.get(cat.id)?.length || 0} dishes</span>
+                  </p>
+                  {cat.note && <p className="text-text-secondary text-xs truncate">{cat.note}</p>}
+                </div>
+                <button type="button" onClick={() => setEditingCategory(cat)} className="text-accent text-xs font-medium px-2 py-1.5">Edit</button>
+                <button type="button" onClick={() => deleteCategory(cat)} className={btnDanger}>Delete</button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
 
-      {/* Items table */}
-      <div className="bg-card-bg rounded-2xl border border-white/10 overflow-hidden">
-        {filteredItems.length === 0 ? (
-          <div className="p-10 text-center text-text-secondary">
-            No items found.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b border-white/10">
-                <tr className="text-text-secondary text-left">
-                  <th className="px-4 py-3 font-medium">Name</th>
-                  <th className="px-4 py-3 font-medium">Category</th>
-                  <th className="px-4 py-3 font-medium">Price</th>
-                  <th className="px-4 py-3 font-medium">Badges</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredItems.map((item) => (
-                  <tr key={item.id} className="border-b border-white/5 hover:bg-white/2 transition-colors">
-                    <td className="px-4 py-3">
-                      <p className="text-text-primary font-medium truncate max-w-[180px]">{item.name}</p>
-                      {item.description && (
-                        <p className="text-text-secondary text-xs truncate max-w-[180px]">{item.description}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-text-secondary text-xs">
-                      {item.category.name}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="text-accent font-semibold">{formatPrice(item.price)}</span>
-                      {item.priceLarge && (
-                        <span className="text-text-secondary text-xs ml-1">/ {formatPrice(item.priceLarge)}</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1 flex-wrap">
-                        {item.isBestSeller && (
-                          <span className="text-xs bg-secondary/20 text-secondary px-1.5 py-0.5 rounded">⭐ Best</span>
-                        )}
-                        {item.isSpicy && (
-                          <span className="text-xs bg-primary/20 text-red-400 px-1.5 py-0.5 rounded">🌶️ Spicy</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => handleToggleAvailable(item)}
-                        className={`text-xs px-2 py-1 rounded-full font-medium transition-colors ${
-                          item.isAvailable
-                            ? 'bg-green-900/30 text-green-400 hover:bg-green-900/50'
-                            : 'bg-red-900/30 text-red-400 hover:bg-red-900/50'
-                        }`}
-                      >
-                        {item.isAvailable ? 'Active' : 'Inactive'}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => { setEditingItem(item); setShowForm(true) }}
-                          className="text-accent hover:text-secondary text-xs font-medium transition-colors"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(item.id)}
-                          disabled={deletingId === item.id}
-                          className="text-red-400 hover:text-red-300 text-xs font-medium transition-colors disabled:opacity-50"
-                        >
-                          {deletingId === item.id ? '...' : 'Delete'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {editing && (
+        <Modal title={editing.id ? `Edit ${editing.name}` : 'Add a Dish'} onClose={() => setEditing(null)}>
+          <MenuItemForm categories={sortedCategories} initial={editing} onSaved={onItemSaved} onCancel={() => setEditing(null)} />
+          {editing.id && (
+            <button
+              type="button"
+              onClick={() => {
+                const item = items.find((i) => i.id === editing.id)
+                if (item) {
+                  setEditing(null)
+                  deleteItem(item)
+                }
+              }}
+              className={`${btnDanger} w-full mt-3`}
+            >
+              Delete this dish
+            </button>
+          )}
+        </Modal>
+      )}
+
+      {editingCategory && (
+        <Modal title={editingCategory.id ? 'Edit Category' : 'Add Category'} onClose={() => setEditingCategory(null)}>
+          <form onSubmit={saveCategory} className="space-y-4">
+            <Field label="Name *">
+              <input
+                required
+                value={editingCategory.name || ''}
+                onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })}
+                className={inputClass}
+                placeholder="e.g. Tadka Bites"
+              />
+            </Field>
+            <Field label="Note (optional)" hint="Shown under the category heading, e.g. “All entrees served with rice and naan”.">
+              <input
+                value={editingCategory.note || ''}
+                onChange={(e) => setEditingCategory({ ...editingCategory, note: e.target.value })}
+                className={inputClass}
+              />
+            </Field>
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setEditingCategory(null)} className={`${btnSecondary} flex-1`}>Cancel</button>
+              <button type="submit" className={`${btnPrimary} flex-1`}>Save</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   )
 }

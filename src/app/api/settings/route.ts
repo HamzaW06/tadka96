@@ -1,15 +1,19 @@
 import { NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
+import { getSettings } from '@/lib/settings'
 
 export const revalidate = 300
 
+// Public, non-sensitive site info (used by integrations / future apps).
 export async function GET() {
-  try {
-    const settings = await prisma.setting.findMany()
-    const result = Object.fromEntries(settings.map((s) => [s.key, s.value]))
-    return NextResponse.json(result)
-  } catch (error) {
-    console.error('GET /api/settings error:', error)
-    return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 })
-  }
+  const s = await getSettings()
+  return NextResponse.json({
+    name: s.name,
+    address: s.address,
+    phone: s.phone,
+    email: s.email,
+    hours: s.hoursConfig,
+    instagram: s.instagramUrl,
+    facebook: s.facebookUrl,
+    orderLinks: { online: s.onlineOrderUrl, doordash: s.doordashUrl, ubereats: s.ubereatsUrl, grubhub: s.grubhubUrl },
+  })
 }

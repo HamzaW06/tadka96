@@ -1,16 +1,22 @@
-import { auth } from '@/lib/auth'
+import NextAuth from 'next-auth'
 import { NextResponse } from 'next/server'
+import { authConfig } from '@/lib/auth.config'
+
+const { auth } = NextAuth(authConfig)
 
 export default auth((req) => {
-  const isAdminPath = req.nextUrl.pathname.startsWith('/admin')
-  const isLoginPath = req.nextUrl.pathname === '/admin/login'
-  const isApiAdminPath = req.nextUrl.pathname.startsWith('/api/admin')
+  const { pathname } = req.nextUrl
+  const isLoginPath = pathname === '/admin/login'
+  const isApiAdminPath = pathname.startsWith('/api/admin')
+  const isAuthenticated = !!req.auth?.user
 
-  const isAuthenticated = !!req.auth
+  if (isApiAdminPath && !isAuthenticated) {
+    return NextResponse.json({ error: 'Your session has expired. Please sign in again.' }, { status: 401 })
+  }
 
-  if ((isAdminPath || isApiAdminPath) && !isLoginPath && !isAuthenticated) {
+  if (!isApiAdminPath && !isLoginPath && !isAuthenticated) {
     const loginUrl = new URL('/admin/login', req.url)
-    loginUrl.searchParams.set('callbackUrl', req.nextUrl.pathname)
+    loginUrl.searchParams.set('callbackUrl', pathname)
     return NextResponse.redirect(loginUrl)
   }
 

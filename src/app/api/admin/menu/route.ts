@@ -1,42 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite } from '@/lib/admin'
 import { menuItemSchema } from '@/lib/validations'
 
-async function requireAdmin() {
-  const session = await auth()
-  if (!session?.user) return null
-  return session
-}
-
 export async function GET() {
-  const session = await requireAdmin()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  try {
-    const items = await prisma.menuItem.findMany({
-      orderBy: [{ categoryId: 'asc' }, { sortOrder: 'asc' }],
-      include: { category: true },
-    })
-    return NextResponse.json(items)
-  } catch (error) {
-    console.error('GET /api/admin/menu error:', error)
-    return NextResponse.json({ error: 'Failed to fetch items' }, { status: 500 })
-  }
+  if (!(await requireAdmin())) return unauthorized()
+  const items = await prisma.menuItem.findMany({
+    orderBy: [{ category: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+    include: { category: { select: { id: true, name: true, slug: true } } },
+  })
+  return NextResponse.json(items)
 }
 
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
+  if (!(await requireAdmin())) return unauthorized()
   try {
-    const body = await request.json()
-    const parsed = menuItemSchema.safeParse(body)
-    if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 })
-    }
+    const parsed = menuItemSchema.safeParse(await request.json())
+    if (!parsed.success) return badRequest(zodMessage(parsed.error))
 
-    const item = await prisma.menuItem.create({ data: parsed.data })
+    // New items go to the end of their category.
+    const last = await prisma.menuItem.findFirst({
+      where: { categoryId: parsed.data.categoryId },
+      orderBy: { sortOrder: 'desc' },
+      select: { sortOrder: true },
+    })
+    const item = await prisma.menuItem.create({
+      data: { ...parsed.data, sortOrder: (last?.sortOrder ?? 0) + 1 },
+      include: { category: { select: { id: true, name: true, slug: true } } },
+    })
+    revalidateSite('menu')
     return NextResponse.json(item, { status: 201 })
   } catch (error) {
     console.error('POST /api/admin/menu error:', error)

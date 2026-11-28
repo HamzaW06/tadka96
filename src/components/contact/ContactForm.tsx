@@ -3,7 +3,8 @@
 import { useState, FormEvent } from 'react'
 
 export default function ContactForm() {
-  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
+  const empty = { name: '', email: '', phone: '', subject: '', message: '', website: '' }
+  const [form, setForm] = useState(empty)
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -25,7 +26,7 @@ export default function ContactForm() {
         return
       }
       setStatus('success')
-      setForm({ name: '', email: '', subject: '', message: '' })
+      setForm(empty)
     } catch {
       setErrorMsg('Network error. Please try again.')
       setStatus('error')
@@ -62,6 +63,7 @@ export default function ContactForm() {
           <input
             id="name"
             type="text"
+            autoComplete="name"
             required
             maxLength={100}
             value={form.name}
@@ -77,6 +79,7 @@ export default function ContactForm() {
           <input
             id="email"
             type="email"
+            autoComplete="email"
             required
             maxLength={200}
             value={form.email}
@@ -85,6 +88,22 @@ export default function ContactForm() {
             placeholder="your@email.com"
           />
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="phone" className="block text-text-secondary text-sm mb-1.5 font-medium">
+          Phone <span className="text-text-secondary/50">(optional)</span>
+        </label>
+        <input
+          id="phone"
+          type="tel"
+          maxLength={40}
+          autoComplete="tel"
+          value={form.phone}
+          onChange={(e) => setForm({ ...form, phone: e.target.value })}
+          className="w-full bg-dark-bg border border-white/10 focus:border-accent rounded-xl px-4 py-3 text-text-primary text-sm placeholder:text-text-secondary/40 outline-none transition-colors input-focus"
+          placeholder="(555) 000-0000"
+        />
       </div>
 
       <div>
@@ -111,15 +130,26 @@ export default function ContactForm() {
           id="message"
           required
           minLength={10}
-          maxLength={2000}
+          maxLength={3000}
           rows={5}
           value={form.message}
           onChange={(e) => setForm({ ...form, message: e.target.value })}
           className="w-full bg-dark-bg border border-white/10 focus:border-accent rounded-xl px-4 py-3 text-text-primary text-sm placeholder:text-text-secondary/40 outline-none transition-colors resize-none input-focus"
           placeholder="Tell us more..."
         />
-        <p className="text-text-secondary/40 text-xs mt-1 text-right">{form.message.length}/2000</p>
+        <p className="text-text-secondary/40 text-xs mt-1 text-right">{form.message.length}/3000</p>
       </div>
+
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        value={form.website}
+        onChange={(e) => setForm({ ...form, website: e.target.value })}
+        className="hidden"
+        aria-hidden="true"
+      />
 
       {status === 'error' && (
         <div className="bg-red-900/20 border border-red-700/40 rounded-xl px-4 py-3 text-red-400 text-sm">

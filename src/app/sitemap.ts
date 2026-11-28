@@ -1,16 +1,21 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next'
+import { SITE_URL } from '@/lib/settings'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tadka96.com'
-
-  return [
-    { url: baseUrl,                    lastModified: new Date(), changeFrequency: 'weekly',  priority: 1.0 },
-    { url: `${baseUrl}/menu`,          lastModified: new Date(), changeFrequency: 'daily',   priority: 0.9 },
-    { url: `${baseUrl}/order`,         lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.9 },
-    { url: `${baseUrl}/catering`,      lastModified: new Date(), changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${baseUrl}/gallery`,       lastModified: new Date(), changeFrequency: 'weekly',  priority: 0.8 },
-    { url: `${baseUrl}/about`,         lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${baseUrl}/faq`,           lastModified: new Date(), changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${baseUrl}/contact`,       lastModified: new Date(), changeFrequency: 'monthly', priority: 0.6 },
+  const pages: [string, MetadataRoute.Sitemap[number]['changeFrequency'], number][] = [
+    ['', 'weekly', 1.0],
+    ['/menu', 'weekly', 0.9],
+    ['/order', 'weekly', 0.9],
+    ['/catering', 'monthly', 0.8],
+    ['/gallery', 'monthly', 0.7],
+    ['/about', 'monthly', 0.7],
+    ['/faq', 'monthly', 0.6],
+    ['/contact', 'monthly', 0.6],
   ]
+  return pages.map(([path, changeFrequency, priority]) => ({
+    url: `${SITE_URL}${path}`,
+    lastModified: new Date(),
+    changeFrequency,
+    priority,
+  }))
 }

@@ -2,7 +2,7 @@ import { ReactNode } from 'react'
 
 interface BadgeProps {
   children: ReactNode
-  variant?: 'bestseller' | 'spicy' | 'halal' | 'new' | 'weekend' | 'default'
+  variant?: 'bestseller' | 'spicy' | 'halal' | 'new' | 'weekend' | 'soldout' | 'default'
   className?: string
 }
 
@@ -13,6 +13,7 @@ export default function Badge({ children, variant = 'default', className = '' }:
     halal: 'bg-green-900/30 border border-green-700/50 text-green-400',
     new: 'bg-accent/20 border border-accent/40 text-accent',
     weekend: 'bg-purple-900/30 border border-purple-700/50 text-purple-400',
+    soldout: 'bg-dark-bg/90 border border-red-700/60 text-red-300',
     default: 'bg-white/10 border border-white/20 text-text-secondary',
   }
 

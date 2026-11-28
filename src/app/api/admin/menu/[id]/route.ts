@@ -1,52 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { menuItemSchema } from '@/lib/validations'
+import { requireAdmin, unauthorized, badRequest, zodMessage, revalidateSite } from '@/lib/admin'
+import { menuItemUpdateSchema } from '@/lib/validations'
 
-async function requireAdmin() {
-  const session = await auth()
-  if (!session?.user) return null
-  return session
+type Ctx = { params: Promise<{ id: string }> }
+
+export async function GET(_req: NextRequest, { params }: Ctx) {
+  if (!(await requireAdmin())) return unauthorized()
+  const { id } = await params
+  const item = await prisma.menuItem.findUnique({ where: { id }, include: { category: true } })
+  if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  return NextResponse.json(item)
 }
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const session = await requireAdmin()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
+export async function PUT(request: NextRequest, { params }: Ctx) {
+  if (!(await requireAdmin())) return unauthorized()
+  const { id } = await params
   try {
-    const item = await prisma.menuItem.findUnique({
-      where: { id: params.id },
-      include: { category: true },
-    })
-    if (!item) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json(item)
-  } catch (error) {
-    console.error('GET /api/admin/menu/[id] error:', error)
-    return NextResponse.json({ error: 'Failed to fetch item' }, { status: 500 })
-  }
-}
-
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const session = await requireAdmin()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  try {
-    const body = await request.json()
-    const parsed = menuItemSchema.partial().safeParse(body)
-    if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.errors[0]?.message }, { status: 400 })
-    }
-
+    const parsed = menuItemUpdateSchema.safeParse(await request.json())
+    if (!parsed.success) return badRequest(zodMessage(parsed.error))
     const item = await prisma.menuItem.update({
-      where: { id: params.id },
+      where: { id },
       data: parsed.data,
+      include: { category: { select: { id: true, name: true, slug: true } } },
     })
+    revalidateSite('menu')
     return NextResponse.json(item)
   } catch (error) {
     console.error('PUT /api/admin/menu/[id] error:', error)
@@ -54,15 +32,12 @@ export async function PUT(
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  const session = await requireAdmin()
-  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
+export async function DELETE(_req: NextRequest, { params }: Ctx) {
+  if (!(await requireAdmin())) return unauthorized()
+  const { id } = await params
   try {
-    await prisma.menuItem.delete({ where: { id: params.id } })
+    await prisma.menuItem.delete({ where: { id } })
+    revalidateSite('menu')
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('DELETE /api/admin/menu/[id] error:', error)

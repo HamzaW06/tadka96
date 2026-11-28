@@ -1,29 +1,77 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { DEFAULT_SETTINGS, LEGACY_PLACEHOLDER_URLS } from '../src/lib/settings-defaults'
+import { imageMap, vegetarianItems } from './menu-extras'
+
+// Safe to run any time (it also runs automatically during `npm run build`):
+//  • creates an admin account only if there are no users yet
+//  • adds any missing settings without touching values the owner has edited
+//  • seeds the full menu only on a brand-new, empty database
+//
+// `npm run db:seed -- --reset` wipes everything and starts fresh (dev only).
 
 const prisma = new PrismaClient()
+const RESET = process.argv.includes('--reset')
 
-async function main() {
-  console.log('🌱 Seeding database...')
-
-  // Clean existing data
+async function resetDatabase() {
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+    throw new Error('Refusing to --reset in production. Add --force if you really mean it.')
+  }
+  console.log('🧹 Resetting database...')
   await prisma.menuItem.deleteMany()
   await prisma.category.deleteMany()
+  await prisma.special.deleteMany()
   await prisma.user.deleteMany()
   await prisma.setting.deleteMany()
   await prisma.contactSubmission.deleteMany()
+  await prisma.emailSignup.deleteMany()
+  await prisma.image.deleteMany()
+}
 
-  // Create admin user
-  const hashedPassword = await bcrypt.hash('Tadka96Admin!', 12)
+async function ensureAdmin() {
+  // Emergency reset: set ADMIN_EMAIL, ADMIN_PASSWORD and ADMIN_RESET_PASSWORD=true,
+  // redeploy (or run `npm run db:seed`), then remove ADMIN_RESET_PASSWORD again.
+  if (process.env.ADMIN_RESET_PASSWORD === 'true' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
+    const email = process.env.ADMIN_EMAIL.toLowerCase().trim()
+    const password = await bcrypt.hash(process.env.ADMIN_PASSWORD, 12)
+    await prisma.user.upsert({ where: { email }, update: { password }, create: { email, password, name: 'Admin' } })
+    console.log(`🔑 Password reset for ${email}. Remove ADMIN_RESET_PASSWORD from your environment now.`)
+    return
+  }
+  if ((await prisma.user.count()) > 0) return
+  const email = (process.env.ADMIN_EMAIL || 'admin@tadka96.com').toLowerCase().trim()
+  const password = process.env.ADMIN_PASSWORD || 'Tadka96Admin!'
   await prisma.user.create({
-    data: {
-      email: 'admin@tadka96.com',
-      password: hashedPassword,
-      name: 'Tadka 96 Admin',
-    },
+    data: { email, password: await bcrypt.hash(password, 12), name: 'Tadka 96 Admin' },
   })
-  console.log('✅ Admin user created')
+  console.log(`✅ Admin account created: ${email}`)
+  if (!process.env.ADMIN_PASSWORD) {
+    console.log('⚠️  Using the default password "Tadka96Admin!" — sign in and change it under Admin → Account.')
+  }
+}
 
+async function ensureSettings() {
+  const existing = await prisma.setting.findMany()
+  const byKey = new Map(existing.map((s) => [s.key, s.value]))
+  const missing = Object.entries(DEFAULT_SETTINGS).filter(([key]) => !byKey.has(key))
+  if (missing.length) {
+    await prisma.setting.createMany({
+      data: missing.map(([key, value]) => ({ key, value })),
+      skipDuplicates: true,
+    })
+    console.log(`✅ Added ${missing.length} new setting(s)`)
+  }
+  // Replace placeholder delivery links written by the original seed script.
+  for (const [key, placeholders] of Object.entries(LEGACY_PLACEHOLDER_URLS)) {
+    const current = byKey.get(key)
+    if (current && placeholders.includes(current)) {
+      await prisma.setting.update({ where: { key }, data: { value: DEFAULT_SETTINGS[key] } })
+      console.log(`✅ Updated placeholder ${key}`)
+    }
+  }
+}
+
+async function seedMenu() {
   // Create categories
   const categories = await Promise.all([
     prisma.category.create({
@@ -578,72 +626,29 @@ async function main() {
     ],
   })
 
+  for (const [name, image] of Object.entries(imageMap)) {
+    await prisma.menuItem.updateMany({ where: { name }, data: { image } })
+  }
+  await prisma.menuItem.updateMany({ where: { name: { in: vegetarianItems } }, data: { isVegetarian: true } })
   console.log('✅ Menu items created')
+}
 
-  // Create default settings
-  const settings = [
-    { key: 'restaurant_name', value: 'Tadka 96 — Indian Fusion Restaurant' },
-    { key: 'address', value: '3003-A E League City Pkwy, League City, TX 77573' },
-    { key: 'phone', value: '(281) 339-7449' },
-    { key: 'email', value: 'official.tadka96@gmail.com' },
-    { key: 'instagram', value: 'https://instagram.com/official.tadka96' },
-    { key: 'facebook', value: 'https://facebook.com/official.tadka96' },
-    { key: 'instagram_handle', value: '@official.tadka96' },
-    { key: 'facebook_handle', value: '@official.tadka96' },
-    {
-      key: 'hours',
-      value: JSON.stringify({
-        monday: { open: false, openTime: '', closeTime: '' },
-        tuesday: { open: true, openTime: '12:15', closeTime: '20:00' },
-        wednesday: { open: true, openTime: '12:15', closeTime: '20:00' },
-        thursday: { open: true, openTime: '12:15', closeTime: '20:00' },
-        friday: { open: true, openTime: '12:15', closeTime: '20:00' },
-        saturday: { open: true, openTime: '12:15', closeTime: '20:00' },
-        sunday: { open: true, openTime: '12:15', closeTime: '20:00' },
-      }),
-    },
-    { key: 'hours_display', value: 'Tuesday–Sunday: 12:15 PM – 8:00 PM | Monday: CLOSED' },
-    { key: 'tagline_main', value: 'Without Tadka, the Flavor\'s Not Over Yet!' },
-    { key: 'tagline_hindi', value: 'Taste Abhi Baaki Hai, Tadka Ke Saath!' },
-    { key: 'tagline_short', value: 'Where Flavor and Heart Meet' },
-    {
-      key: 'about_text',
-      value: 'Founded by a Mother-Son Duo, Tadka 96 is a culinary haven born from the dreams of a beloved community member and her late husband. Tadka 96 embodies the fusion of Mom\'s culinary expertise and heartfelt dedication. Where Flavor and Heart Meet.',
-    },
-    { key: 'halal_certified', value: 'true' },
-    { key: 'catering_available', value: 'true' },
-    {
-      key: 'catering_text',
-      value: 'Make Your Party Unforgettable, Ask About Our Catering!',
-    },
-    {
-      key: 'gratuity_note',
-      value: 'A 10% gratuity will be added to parties of 4 or more.',
-    },
-    { key: 'spice_levels', value: JSON.stringify(['Mild', 'Medium', 'Spicy']) },
-    { key: 'google_maps_url', value: 'https://maps.google.com/?q=3003-A+E+League+City+Pkwy,+League+City,+TX+77573' },
-    { key: 'doordash_url', value: 'https://www.doordash.com/store/tadka-96-league-city-24517361/' },
-    { key: 'ubereats_url', value: 'https://www.ubereats.com/store/tadka-96/search' },
-    { key: 'timezone', value: 'America/Chicago' },
-  ]
+async function main() {
+  console.log('🌱 Preparing database...')
+  if (RESET) await resetDatabase()
 
-  for (const setting of settings) {
-    await prisma.setting.upsert({
-      where: { key: setting.key },
-      update: { value: setting.value },
-      create: setting,
-    })
+  await ensureAdmin()
+  await ensureSettings()
+
+  const alreadySeeded = await prisma.setting.findUnique({ where: { key: 'menu_seeded' } })
+  if (!alreadySeeded) {
+    if ((await prisma.category.count()) === 0) {
+      await seedMenu()
+    }
+    await prisma.setting.create({ data: { key: 'menu_seeded', value: new Date().toISOString() } })
   }
 
-  console.log('✅ Settings created')
-  console.log('')
-  console.log('🎉 Database seeded successfully!')
-  console.log('')
-  console.log('📧 Admin Login:')
-  console.log('   Email:    admin@tadka96.com')
-  console.log('   Password: Tadka96Admin!')
-  console.log('')
-  console.log('⚠️  IMPORTANT: Change the admin password immediately after first login!')
+  console.log('🎉 Database ready')
 }
 
 main()

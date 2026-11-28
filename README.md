@@ -1,152 +1,97 @@
-# Tadka 96 — Indian Fusion Restaurant Website
+# Tadka 96 — Restaurant Website
 
-A complete, production-ready restaurant website built with Next.js 14 (App Router), TypeScript, Tailwind CSS, Prisma (SQLite), and NextAuth.js v5.
+Website and staff dashboard for **Tadka 96**, a Halal Indian fusion restaurant in League City, TX.
 
-## Features
+- **Public site:** home, menu (search + dietary filters), online ordering links, catering requests, gallery, about, FAQ, contact.
+- **Staff dashboard (`/admin`):** edit dishes, prices and photos; mark items sold out; post specials; set weekly hours, holiday closures and announcement banners; read messages and track catering leads; export email subscribers; manage staff logins.
 
-- **Public site**: Homepage, full menu with filters, order page, about, contact
-- **Admin dashboard**: Menu CRUD, settings management, contact submissions inbox
-- **Fully seeded**: All menu items, categories, and default settings ready to go
-- **Mobile-first**: Bottom nav on mobile, responsive grid layouts
-- **Performance**: ISR caching, React Server Components, lazy image loading
-- **Security**: NextAuth middleware protection, rate limiting, input validation (Zod)
+👉 **Restaurant staff:** see the plain-language **[Owner's Guide](docs/OWNER_GUIDE.md)**.
+
+Stack: Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS · Prisma + PostgreSQL · Auth.js v5 · Zod · sharp.
 
 ---
 
-## Quick Start
+## Quick start (local)
 
-### 1. Install dependencies
+Requires Node 18.18+ and a PostgreSQL database (a free [Neon](https://neon.tech) database works, or `docker run -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres`).
+
 ```bash
 npm install
+cp .env.example .env      # then fill in DATABASE_URL and AUTH_SECRET
+npm run db:push           # create tables
+npm run db:seed           # admin account, settings and the full menu
+npm run dev               # http://localhost:3000  (dashboard at /admin)
 ```
 
-### 2. Set up environment variables
-```bash
-cp .env.example .env
-```
-Edit `.env` and set:
-- `NEXTAUTH_SECRET` — generate a strong secret: `openssl rand -base64 32`
-- `NEXTAUTH_URL` — your production URL (e.g. `https://tadka96.com`)
-- `NEXT_PUBLIC_SITE_URL` — same as NEXTAUTH_URL
+Default admin login (unless you set `ADMIN_EMAIL` / `ADMIN_PASSWORD`): `admin@tadka96.com` / `Tadka96Admin!` — the dashboard warns until it's changed.
 
-### 3. Set up the database
-```bash
-npx prisma db push
-```
+## Deploying
 
-### 4. Seed the database
-```bash
-npm run db:seed
-```
-This creates:
-- Default admin user: `admin@tadka96.com` / `Tadka96Admin!`
-- All 8 menu categories
-- All menu items (40+ items)
-- Default restaurant settings
+`npm run build` does everything needed on a fresh or existing database:
 
-### 5. Run development server
-```bash
-npm run dev
-```
+1. `prisma generate`
+2. `scripts/prepare-db.mjs` → `prisma db push` (applies schema changes; **refuses** anything that would delete data) and the idempotent seed (adds missing settings, creates the first admin if none exists, seeds the menu only into an empty database)
+3. `next build`
 
-Open [http://localhost:3000](http://localhost:3000) for the public site.
-Open [http://localhost:3000/admin](http://localhost:3000/admin) for the admin dashboard.
+Set `SKIP_DB_SYNC=1` to build without a database connection.
 
----
+### Vercel (recommended)
+1. Create a Postgres database (Vercel → Storage → Neon, or neon.tech) and copy its connection string.
+2. Import the repo in Vercel and set `DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL` (and optionally `RESEND_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+3. Deploy. Vercel Analytics is enabled automatically on Vercel.
 
-## Admin Dashboard
+### Replit / any Node host
+`.replit` is configured (`npm run build`, then `npm run start` on `$PORT`). Add the same variables as Secrets. Works on any long-running Node host as well.
 
-URL: `/admin`
-Default credentials:
-- Email: `admin@tadka96.com`
-- Password: `Tadka96Admin!`
+## Environment variables
 
-⚠️ **Change the password immediately after first login!**
-
-### Admin Features
-- **Menu Management** (`/admin/menu`): Add/edit/delete items, toggle availability, upload photos
-- **Settings** (`/admin/settings`): Edit hours, contact info, taglines, about text
-- **Contact Submissions** (`/admin/contacts`): View, mark read/unread, reply via email, delete
-
----
-
-## Project Structure
-
-```
-tadka96/
-├── prisma/
-│   ├── schema.prisma     — Database schema
-│   └── seed.ts           — Seeds all menu data + admin user
-├── src/
-│   ├── app/              — Next.js App Router pages
-│   │   ├── page.tsx      — Homepage
-│   │   ├── menu/         — Menu page
-│   │   ├── order/        — Order page
-│   │   ├── about/        — About page
-│   │   ├── contact/      — Contact page
-│   │   ├── admin/        — Admin dashboard (protected)
-│   │   └── api/          — API routes
-│   ├── components/       — React components
-│   ├── lib/              — Utilities, auth, Prisma client
-│   └── styles/           — Global CSS
-└── public/
-    └── images/           — Static images + uploaded menu photos
-```
-
----
-
-## Deployment on Vercel
-
-1. Push code to GitHub
-2. Import repo in Vercel dashboard
-3. Set environment variables:
-   - `DATABASE_URL` — Use a production database (see note below)
-   - `NEXTAUTH_SECRET` — Strong random string
-   - `NEXTAUTH_URL` — Your Vercel URL
-   - `NEXT_PUBLIC_SITE_URL` — Same as NEXTAUTH_URL
-4. Deploy!
-
-> **Note on SQLite + Vercel**: SQLite works locally and on long-running servers but NOT on Vercel (serverless — ephemeral filesystem). For Vercel deployment, switch to PostgreSQL:
-> 1. Use [Vercel Postgres](https://vercel.com/docs/storage/vercel-postgres) or [Neon](https://neon.tech) (free tier)
-> 2. Change `prisma/schema.prisma` datasource: `provider = "postgresql"`
-> 3. Update `DATABASE_URL` to your PostgreSQL connection string
-> 4. Run `npx prisma db push` and `npm run db:seed`
-
----
-
-## Environment Variables
-
-| Variable | Description |
-|---|---|
-| `DATABASE_URL` | SQLite: `file:./dev.db` or PostgreSQL connection string |
-| `NEXTAUTH_SECRET` | Random secret for JWT signing |
-| `NEXTAUTH_URL` | Full URL of your site |
-| `NEXT_PUBLIC_SITE_URL` | Same as NEXTAUTH_URL (used for metadata) |
-
----
-
-## Tech Stack
-
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript (strict)
-- **Database**: SQLite via Prisma ORM
-- **Auth**: NextAuth.js v5 (credentials provider)
-- **Styling**: Tailwind CSS 3
-- **Validation**: Zod
-- **Images**: next/image with sharp
-
----
-
-## Color Palette
-
-| Color | Hex | Usage |
+| Variable | Required | Purpose |
 |---|---|---|
-| Tikka Red | `#C0392B` | Primary / CTAs |
-| Turmeric Gold | `#D4A017` | Secondary / Accents |
-| Saffron Orange | `#E67E22` | Highlights |
-| Dark Navy | `#1A1A2E` | Background |
-| Card Navy | `#2C2C44` | Cards |
+| `DATABASE_URL` | ✅ | PostgreSQL connection string |
+| `AUTH_SECRET` | ✅ | Signs admin sessions (`openssl rand -base64 32`). `NEXTAUTH_SECRET` also accepted |
+| `NEXT_PUBLIC_SITE_URL` | ✅ | Canonical URL for SEO, sitemap and email links |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | – | First admin account (only used when no admin exists) |
+| `ADMIN_RESET_PASSWORD` | – | `true` + the two above → resets that account's password on next build. Remove afterwards |
+| `RESEND_API_KEY` / `NOTIFY_FROM` | – | Email alerts for new messages & catering requests via [Resend](https://resend.com) |
+| `SKIP_DB_SYNC` | – | `1` to skip schema sync/seed during build |
 
----
+## Scripts
 
-*"Where Flavor and Heart Meet" — Tadka 96*
+| Script | What it does |
+|---|---|
+| `npm run dev` / `build` / `start` | Develop / build (incl. DB sync) / serve on `$PORT` |
+| `npm run lint` / `typecheck` | ESLint / TypeScript |
+| `npm run db:push` | Apply schema to the database |
+| `npm run db:seed` | Safe, idempotent seed (never deletes data) |
+| `npm run db:reset` | **Wipes everything** and reseeds (refuses in production without `--force`) |
+| `npm run db:studio` | Prisma Studio |
+
+## How it works
+
+- **Content lives in the database.** Hours, phone, address, links, taglines, reviews and banners are `Setting` rows edited in the dashboard; `src/lib/settings-defaults.ts` holds defaults, `src/lib/settings.ts` parses them. Nothing customer-facing is hard-coded.
+- **Caching:** public pages are statically rendered and cached (`unstable_cache` with tags `menu`, `settings`, `specials`). Every admin write calls `revalidateSite()` so changes go live immediately; out-of-band DB edits show up within 5 minutes.
+- **Open/closed status** (`src/lib/hours.ts`) is computed in the visitor's browser in the restaurant's timezone, including holiday dates, "temporarily closed" and late-night hours.
+- **Photo uploads** are resized/auto-rotated/stripped of EXIF by `sharp`, stored as WebP in the `Image` table, and served from `/media/<id>` with immutable caching — works on read-only serverless filesystems.
+- **Auth:** credentials login with bcrypt; `src/lib/auth.config.ts` is the edge-safe config used by middleware, `src/lib/auth.ts` adds the DB-backed provider. Removing a staff account revokes their session.
+- **Forms** (contact, catering, newsletter) are validated with Zod, rate-limited per IP and protected by a honeypot field.
+
+```
+src/
+├── app/
+│   ├── (site)/          public pages (shared navbar/footer layout)
+│   ├── admin/           login + (protected) dashboard pages
+│   ├── api/             public form endpoints + /api/admin/* (auth required)
+│   ├── media/[id]/      uploaded photos
+│   └── icon.tsx, opengraph-image.tsx, manifest.ts, sitemap.ts, robots.ts
+├── components/          home/, menu/, layout/, admin/, ui/
+└── lib/                 settings, hours, data loaders, auth, validation, notify
+prisma/                  schema, seed, menu photo/vegetarian data
+scripts/prepare-db.mjs   build-time schema sync + seed
+```
+
+## Troubleshooting
+
+- **`/admin` keeps redirecting / "UntrustedHost" in logs** — fixed: `trustHost` is enabled in `auth.config.ts`. Make sure `AUTH_SECRET` is set.
+- **"MissingSecret" error** — set `AUTH_SECRET`.
+- **Build fails at "Database sync failed"** — check `DATABASE_URL`; with Neon use the direct (non-pooled) connection string if `db push` times out.
+- **Locked out of the dashboard** — use `ADMIN_RESET_PASSWORD` (see table above).

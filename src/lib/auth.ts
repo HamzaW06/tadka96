@@ -3,13 +3,13 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { rateLimit } from '@/lib/rate-limit'
+import { authConfig } from '@/lib/auth.config'
 
-// 10 failed attempts per 15 minutes per email address
-function loginRateLimit(email: string): boolean {
-  return rateLimit(`login:${email}`, 10, 15 * 60 * 1000)
-}
+let dummyHash: string | null = null
+const getDummyHash = () => (dummyHash ??= bcrypt.hashSync('timing-equalizer-not-a-password', 12))
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  ...authConfig,
   providers: [
     CredentialsProvider({
       name: 'credentials',
@@ -18,56 +18,42 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        const email = String(credentials?.email ?? '').toLowerCase().trim()
+        const password = String(credentials?.password ?? '')
+        if (!email || !password) return null
+
+        // 10 attempts per 15 minutes per email address
+        if (!rateLimit(`login:${email}`, 10, 15 * 60 * 1000)) return null
+
+        const user = await prisma.user.findUnique({ where: { email } })
+        if (!user) {
+          // Spend similar time as a real check to avoid user enumeration
+          await bcrypt.compare(password, getDummyHash())
           return null
         }
-
-        const email = (credentials.email as string).toLowerCase().trim()
-
-        if (!loginRateLimit(email)) {
-          throw new Error('Too many login attempts. Try again in 15 minutes.')
-        }
-
-        const user = await prisma.user.findUnique({
-          where: { email },
-        })
-
-        if (!user) return null
-
-        const isValid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        )
-
+        const isValid = await bcrypt.compare(password, user.password)
         if (!isValid) return null
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-        }
+        return { id: user.id, email: user.email, name: user.name }
       },
     }),
   ],
-  pages: {
-    signIn: '/admin/login',
-  },
-  session: {
-    strategy: 'jwt',
-    maxAge: 8 * 60 * 60, // 8 hours (reduced from 24h)
-  },
   callbacks: {
+    ...authConfig.callbacks,
     async jwt({ token, user }) {
-      if (user) {
+      if (user?.id) {
         token.id = user.id
+        return token
+      }
+      // Revoke sessions for staff accounts that have been removed.
+      if (token.id) {
+        try {
+          const exists = await prisma.user.findUnique({ where: { id: token.id as string }, select: { id: true } })
+          if (!exists) return null
+        } catch {
+          // Database blip: keep the session rather than logging everyone out.
+        }
       }
       return token
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.id as string
-      }
-      return session
     },
   },
 })

@@ -30,22 +30,24 @@ model Category {
 }
 
 model MenuItem {
-  id             String   @id @default(cuid())
-  name           String
-  description    String?
-  price          Float
-  priceSmall     Float?
-  priceLarge     Float?
-  image          String?
-  category       Category @relation(fields: [categoryId], references: [id])
-  categoryId     String
-  isBestSeller   Boolean  @default(false)
-  isSpicy        Boolean  @default(false)
-  isVegetarian   Boolean  @default(false)
-  isAvailable    Boolean  @default(true)
-  sortOrder      Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  price        Float
+  priceSmall   Float?
+  priceLarge   Float?
+  image        String?
+  category     Category @relation(fields: [categoryId], references: [id])
+  categoryId   String
+  isBestSeller Boolean  @default(false)
+  isSpicy      Boolean  @default(false)
+  isVegetarian Boolean  @default(false)
+  isAvailable  Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([categoryId, sortOrder])
 }
 
 model Setting {
@@ -55,13 +57,25 @@ model Setting {
 }
 
 model ContactSubmission {
-  id        String   @id @default(cuid())
-  name      String
-  email     String
-  subject   String
-  message   String
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  type       String   @default("general") // "general" | "catering"
+  name       String
+  email      String
+  phone      String?
+  subject    String
+  message    String
+  // Catering-specific details (null for general messages)
+  eventType  String?
+  eventDate  String?
+  guestCount String?
+  venue      String?
+  // Internal workflow fields for staff
+  status     String   @default("new") // "new" | "contacted" | "booked" | "closed"
+  notes      String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 model EmailSignup {
@@ -72,13 +86,29 @@ model EmailSignup {
 }
 
 model Special {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   title       String
   description String?
   price       String?
   image       String?
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
+  badge       String? // e.g. "Fri–Sun Only", "Today Only"
+  isActive    Boolean   @default(true)
+  startsAt    DateTime? // optional schedule window
+  endsAt      DateTime?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Uploaded photos are stored in the database so uploads work on any host
+// (Vercel's filesystem is read-only, and files added to /public after a
+// build are never served). Served at /media/<id>.
+model Image {
+  id          String   @id @default(cuid())
+  data        Bytes
+  contentType String
+  width       Int?
+  height      Int?
+  size        Int
   createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
 }
